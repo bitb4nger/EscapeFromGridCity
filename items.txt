@@ -1,0 +1,73 @@
+# Each item in turn.
+tap A
+wait 2
+# Knife (VR-03): a guard facing you, knifed from the front.
+say R 2
+say U 0 3 4 128
+say W 1 4
+wait 2
+hold RIGHT+DOWN
+wait 15
+release
+tap B
+wait 2
+say G
+snap knife
+# The item menu: hold SELECT, step down, let go.
+hold SELECT
+wait 2
+hold SELECT+DOWN
+wait 2
+hold SELECT
+wait 2
+snap menu
+release
+wait 2
+say G
+# Pistol (VR-04): aim at the sentry down the corridor and fire.
+say R 3
+wait 2
+say W 2 3
+wait 2
+hold B
+wait 2
+hold B+RIGHT+DOWN
+wait 20
+hold B
+wait 2
+snap aim
+release
+wait 2
+snap shot
+say G
+# A guard finds the body and wakes it: park guard 1 looking at it.
+say U 1 7 6 176
+wait 200
+say G
+snap wake
+# Box (VR-05): stand still in front of the sentry, then move.
+say R 4
+wait 2
+say W 4 3
+tap B
+wait 30
+say G
+snap box_still
+hold LEFT+DOWN
+wait 20
+release
+say G
+snap box_moving
+# Decoy (VR-06): set one, guards come to look.
+say R 5
+wait 2
+say W 3 6
+hold RIGHT+DOWN
+wait 1
+release
+tap B
+wait 3
+snap decoy_set
+wait 60
+say G
+snap decoy

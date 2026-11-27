@@ -1,0 +1,56 @@
+# v0.3: the city map, dragging a body out of sight, cameras.
+wait 3
+tap A
+wait 3
+snap map_new
+say C 5
+tap RIGHT
+tap RIGHT
+wait 3
+snap map_progress
+# Drag: VR-10, take down the west sentry from behind and drag him away.
+say R 9
+wait 2
+say W 2 4
+hold A+RIGHT+DOWN
+wait 7
+release
+tap B
+wait 2
+say G
+snap drag_ko
+tap B
+wait 2
+hold LEFT+UP
+wait 40
+release
+say G
+snap drag_moved
+tap B
+wait 2
+say G
+# Cameras: VR-11, stand in a camera's sweep.
+say R 10
+wait 20
+snap cams
+say W 3 4
+wait 60
+say G
+snap cam_seen
+# The rooms with cameras, a few seconds in, nobody alerted.
+say R 8
+wait 90
+say G
+snap vr09
+say R 9
+wait 90
+say G
+snap vr10
+say R 10
+wait 90
+say G
+snap vr11
+say R 11
+wait 90
+say G
+snap vr12

@@ -1,0 +1,13 @@
+wait 10
+snap title
+tap A
+wait 20
+snap room1
+hold RIGHT
+wait 25
+release
+snap moved
+hold DOWN
+wait 30
+release
+snap down

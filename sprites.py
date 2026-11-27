@@ -1,0 +1,404 @@
+"""Character sprites for Escape from Grid City, as text art.
+
+    python tools/sprites.py            writes Sprites.h and docs/sprites.png
+
+Roles: '.' clear, 'o' outline, 'f' fill, 'h' highlight (face, visor),
+'a' accent (bandana, gun). The game colours each role per actor, so one
+sprite serves the player and the guards (they have their own sheets for
+the helmet and gun). 'front' sprites face down-right on screen, 'back'
+ones up-right; the left-facing views are the same sprites mirrored.
+Feet are on the bottom row, at column 4.
+"""
+import os
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+S = {}
+
+# --- The player: sneaking suit, bandana tails -------------------------------
+S["P_FRONT"] = """
+...ooo...
+..offfo..
+aaoffho..
+.a.offo..
+...ofo...
+..offfo..
+.offfffo.
+.ofofffo.
+.ofoffho.
+..offfo..
+..offfo..
+..of.fo..
+..of.fo..
+..of.of..
+.ooo.ooo.
+"""
+S["P_FRONT_W1"] = """
+...ooo...
+..offfo..
+aaoffho..
+.a.offo..
+...ofo...
+..offfo..
+.offfffo.
+.ofofffo.
+.ofoffho.
+..offfo..
+..offffo.
+.offoofo.
+.ofo..ofo
+.of...oo.
+.oo....oo
+"""
+S["P_FRONT_W2"] = """
+...ooo...
+..offfo..
+aaoffho..
+.a.offo..
+...ofo...
+..offfo..
+.offfffo.
+.offfofo.
+.ohfffofo
+..offfo..
+.offffo..
+.ofoofo..
+ofo..of..
+.oo..ofo.
+oo....oo.
+"""
+S["P_BACK"] = """
+...ooo...
+..offfo..
+..offfoaa
+..offfo.a
+...ofo...
+..offfo..
+.offfffo.
+.offfofo.
+.ohfffof.
+..offfo..
+..offfo..
+..of.fo..
+..of.fo..
+..of.of..
+.ooo.ooo.
+"""
+S["P_BACK_W1"] = """
+...ooo...
+..offfo..
+..offfoaa
+..offfo.a
+...ofo...
+..offfo..
+.offfffo.
+.offfofo.
+.ohfffof.
+..offfo..
+..offffo.
+.offoofo.
+.ofo..ofo
+.of...oo.
+.oo....oo
+"""
+S["P_BACK_W2"] = """
+...ooo...
+..offfo..
+..offfoaa
+..offfo.a
+...ofo...
+..offfo..
+.offfffo.
+.ofofffo.
+.ofoffho.
+..offfo..
+.offffo..
+.ofoofo..
+ofo..of..
+.oo..ofo.
+oo....oo.
+"""
+S["P_CROUCH"] = """
+.........
+.........
+.........
+.........
+...ooo...
+..offfo..
+aaoffho..
+.a.offo..
+...ofo...
+.offffoo.
+.offffho.
+.offfoo..
+.offffo..
+ooffffoo.
+oo.ooooo.
+"""
+S["P_CROUCH_B"] = """
+.........
+.........
+.........
+.........
+...ooo...
+..offfo..
+..offfoaa
+..offfo.a
+...ofo...
+.offffoo.
+.ohffffo.
+..offffo.
+.offffo..
+ooffffoo.
+oo.ooooo.
+"""
+
+# --- A guard: helmet with a visor, a rifle across the chest -----------------
+S["G_FRONT"] = """
+..oooo...
+.offffo..
+.ofhhho..
+..offfo..
+...ofo...
+..offfo..
+.offfffo.
+.ofaaaaaa
+.ofoffho.
+..offfo..
+..offfo..
+..of.fo..
+..of.fo..
+..of.of..
+.ooo.ooo.
+"""
+S["G_FRONT_W1"] = """
+..oooo...
+.offffo..
+.ofhhho..
+..offfo..
+...ofo...
+..offfo..
+.offfffo.
+.ofaaaaaa
+.ofoffho.
+..offfo..
+..offffo.
+.offoofo.
+.ofo..ofo
+.of...oo.
+.oo....oo
+"""
+S["G_FRONT_W2"] = """
+..oooo...
+.offffo..
+.ofhhho..
+..offfo..
+...ofo...
+..offfo..
+.offfffo.
+.ofaaaaaa
+.ohffofo.
+..offfo..
+.offffo..
+.ofoofo..
+ofo..of..
+.oo..ofo.
+oo....oo.
+"""
+S["G_BACK"] = """
+..oooo...
+.offffo..
+.offffo..
+..offfo..
+...ofo...
+..offfo..
+.offfffoa
+.offfofaa
+.ohfffof.
+..offfo..
+..offfo..
+..of.fo..
+..of.fo..
+..of.of..
+.ooo.ooo.
+"""
+S["G_BACK_W1"] = """
+..oooo...
+.offffo..
+.offffo..
+..offfo..
+...ofo...
+..offfo..
+.offfffoa
+.offfofaa
+.ohfffof.
+..offfo..
+..offffo.
+.offoofo.
+.ofo..ofo
+.of...oo.
+.oo....oo
+"""
+S["G_BACK_W2"] = """
+..oooo...
+.offffo..
+.offffo..
+..offfo..
+...ofo...
+..offfo..
+.offfffoa
+.offfofaa
+.ohfffof.
+..offfo..
+.offffo..
+.ofoofo..
+ofo..of..
+.oo..ofo.
+oo....oo.
+"""
+S["G_KO"] = """
+.............
+.............
+.............
+.............
+.............
+.............
+.............
+.............
+.............
+.............
+.oooo........
+offffoooooo..
+ofhhfoffffooo
+.oooofofoaaao
+.....oo.oo...
+"""
+
+# --- The cardboard box (the player inside it) -------------------------------
+S["BOX"] = """
+...ooooooo.
+..offffffoo
+.offffffofo
+ooooooooffo
+ohhhhhhoffo
+ohhhohhoffo
+ohhhohhoffo
+ohhhohhofo.
+ohhhhhhoo..
+oooooooo...
+"""
+S["DECOY"] = """
+..a..
+..o..
+ooooo
+ofhfo
+ooooo
+"""
+
+# --- Item icons for the HUD and the item menu (9x7) -------------------------
+S["I_HANDS"] = """
+.oooooo..
+ohohohoo.
+ohohohoho
+ohhhhhhho
+.ohhhhho.
+..ooooo..
+.........
+"""
+S["I_KNIFE"] = """
+.......oo
+......oho
+.....oho.
+....oho..
+.ffoho...
+.ffoo....
+ff.......
+"""
+S["I_PISTOL"] = """
+.........
+oooooooo.
+ohhhhhhoo
+oohhoooo.
+.offo....
+.offo....
+.ooo.....
+"""
+S["I_BOX"] = """
+ooooooooo
+offfhfffo
+offfhfffo
+ooooooooo
+offfhfffo
+offfhfffo
+ooooooooo
+"""
+S["I_DECOY"] = """
+....o....
+....o.a..
+..ooooo..
+..ofafo..
+..offfo..
+..ooooo..
+.........
+"""
+
+ORDER = ["P_FRONT", "P_FRONT_W1", "P_FRONT_W2", "P_BACK", "P_BACK_W1", "P_BACK_W2",
+         "P_CROUCH", "P_CROUCH_B",
+         "G_FRONT", "G_FRONT_W1", "G_FRONT_W2", "G_BACK", "G_BACK_W1", "G_BACK_W2", "G_KO",
+         "BOX", "DECOY", "I_HANDS", "I_KNIFE", "I_PISTOL", "I_BOX", "I_DECOY"]
+ROLE = {".": 0, "o": 1, "f": 2, "h": 3, "a": 4}
+
+
+def rows(name):
+    r = [l for l in S[name].strip("\n").split("\n")]
+    w = max(len(l) for l in r)
+    return [l.ljust(w, ".") for l in r]
+
+
+def main():
+    out = ["// Generated by tools/sprites.py: do not edit by hand.",
+           "// Each sprite: width, height, then rows packed two pixels a byte",
+           "// (low nibble first); a pixel is a role: 0 clear, 1 outline, 2 fill,",
+           "// 3 highlight, 4 accent.",
+           "#pragma once", "#include <stdint.h>", ""]
+    for n in ORDER:
+        r = rows(n)
+        w, h = len(r[0]), len(r)
+        data = [w, h]
+        for line in r:
+            px = [ROLE[c] for c in line] + [0]
+            for i in range(0, w, 2):
+                data.append(px[i] | (px[i + 1] << 4))
+        out.append(f"static const uint8_t SPR_{n}[] = {{ " + ", ".join(map(str, data)) + " };")
+    out.append("")
+    open(os.path.join(ROOT, "Sprites.h"), "w").write("\n".join(out) + "\n")
+
+    # Preview: each sprite in player and guard colours, at 1x and 4x.
+    pal = {"P": {1: (0x55, 0xFF, 0x88), 2: (0x11, 0x66, 0x33), 3: (0xEE, 0xEE, 0xFF), 4: (0x55, 0xFF, 0x88)},
+           "G": {1: (0xFF, 0x33, 0x55), 2: (0x66, 0x11, 0x33), 3: (0xFF, 0xCC, 0x33), 4: (0x55, 0x55, 0x66)},
+           "B": {1: (0x55, 0xFF, 0x88), 2: (0x11, 0x66, 0x33), 3: (0x00, 0x33, 0x44), 4: (0x55, 0xFF, 0x88)},
+           "D": {1: (0xEE, 0xEE, 0xFF), 2: (0x55, 0x55, 0x66), 3: (0xFF, 0xCC, 0x33), 4: (0xFF, 0x22, 0x33)},
+           "I": {1: (0xEE, 0xEE, 0xFF), 2: (0x55, 0x55, 0x66), 3: (0x55, 0xFF, 0xFF), 4: (0xFF, 0x22, 0x33)}}
+    sc = 6
+    W = sum(len(rows(n)[0]) + 2 for n in ORDER)
+    img = Image.new("RGB", (W * sc, 17 * sc + 20), (0, 0, 17))
+    x = 0
+    for n in ORDER:
+        r = rows(n)
+        p = pal[n[0]]
+        for yy, line in enumerate(r):
+            for xx, c in enumerate(line):
+                if ROLE[c]:
+                    for dy in range(sc):
+                        for dx in range(sc):
+                            img.putpixel(((x + xx) * sc + dx, (yy + 1) * sc + dy), p[ROLE[c]])
+                            # 1x copy underneath
+                    img.putpixel((x * sc + xx, 17 * sc + 4 + yy), p[ROLE[c]])
+        x += len(r[0]) + 2
+    os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
+    img.save(os.path.join(ROOT, "docs", "sprites.png"))
+
+
+main()

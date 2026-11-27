@@ -1,0 +1,19 @@
+# The README's GIF: the title, then a run through VR-01.
+rec start 2
+wait 40
+tap A
+wait 10
+hold RIGHT+DOWN
+wait 26
+hold A+RIGHT+DOWN
+wait 84
+hold A+LEFT+DOWN
+wait 28
+hold A+RIGHT+DOWN
+wait 30
+hold A+LEFT+DOWN
+wait 150
+release
+wait 20
+rec stop gameplay
+say G

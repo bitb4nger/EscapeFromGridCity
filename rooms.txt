@@ -1,0 +1,35 @@
+# One snapshot of every room shortly after it starts.
+tap A
+wait 2
+say R 0
+wait 90
+say G
+snap vr01
+say R 1
+wait 90
+say G
+snap vr02
+say R 2
+wait 90
+say G
+snap vr03
+say R 3
+wait 90
+say G
+snap vr04
+say R 4
+wait 90
+say G
+snap vr05
+say R 5
+wait 90
+say G
+snap vr06
+say R 6
+wait 90
+say G
+snap vr07
+say R 7
+wait 90
+say G
+snap vr08

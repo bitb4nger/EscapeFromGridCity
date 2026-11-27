@@ -1,0 +1,19 @@
+# Room 1: walk into the guard's view, get chased, get caught.
+tap A
+wait 5
+say W 4 1
+wait 2
+say G
+snap r1_start
+hold DOWN
+wait 6
+release
+wait 4
+say G
+snap r1_seen
+wait 40
+say G
+snap r1_chase
+wait 60
+say G
+snap r1_end

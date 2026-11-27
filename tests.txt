@@ -1,0 +1,58 @@
+# Takedown, keycard, exit and rank in room 1; the laser in room 2.
+tap A
+wait 3
+say U 0 5 4 0
+say W 3 4
+hold A+RIGHT+DOWN
+wait 36
+release
+snap td_before
+say G
+tap B
+wait 2
+say G
+snap td_after
+say W 5 2
+hold RIGHT+DOWN
+wait 12
+release
+say G
+snap card
+say W 6 7
+hold RIGHT+DOWN
+wait 15
+release
+say G
+snap clear
+tap A
+wait 3
+say W 4 3
+wait 2
+snap laser_before
+hold RIGHT+DOWN
+wait 10
+release
+say G
+snap laser_standing
+say R 1
+wait 2
+say W 4 3
+hold A+RIGHT+DOWN
+wait 30
+release
+say G
+snap laser_crouch
+cal
+say R 0
+wait 5
+perf
+wait 90
+perf room1
+say R 1
+wait 5
+perf
+gif room2 90 2
+perf room2
+say W 4 2
+wait 40
+perf alert
