@@ -1,0 +1,41 @@
+# v0.4 camera: 2x follow, x-ray walls, alert zoom-out and back.
+wait 10
+tap A
+wait 10
+tap A
+wait 15
+snap start
+hold RIGHT
+wait 24
+release
+wait 6
+snap follow
+say W 4 1
+wait 6
+snap ghost
+say W 2 5
+wait 6
+snap ghost_crate
+say W 4 1
+say U 0 1 1 0
+wait 8
+snap spot
+wait 4
+snap zoom1
+wait 4
+snap zoom2
+wait 8
+snap zoomed_out
+say U 0 1 4 128
+wait 330
+snap zooming_in
+wait 6
+snap zooming_in2
+wait 20
+snap back_in
+say R 6
+wait 10
+snap maze
+say W 3 3
+wait 6
+snap maze_ghost

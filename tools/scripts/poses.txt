@@ -1,0 +1,69 @@
+# v0.4: the 2x poses in play.
+tap A
+wait 2
+# Sneaking (VR-01): hold A and walk toward the camera.
+say R 0
+wait 2
+say W 2 3
+hold A+DOWN
+wait 9
+snap sneak
+release
+# Knife (VR-03): a guard facing you, knifed from the front, mid-swing.
+say R 2
+say U 0 3 4 0
+say U 1 7 1 192
+say W 1 4
+wait 2
+hold RIGHT+DOWN
+wait 15
+release
+tap B
+wait 1
+snap knife
+# Pistol (VR-04): aiming down the corridor.
+say R 3
+wait 2
+say W 2 3
+wait 2
+hold B
+wait 2
+hold B+RIGHT+DOWN
+wait 20
+hold B
+wait 2
+snap aim
+release
+# Box (VR-05): still, then on the move.
+say R 4
+wait 2
+say W 4 3
+tap B
+wait 30
+snap box_still
+hold LEFT+DOWN
+wait 9
+snap box_moving
+release
+# Drag (VR-10): take down the sentry, pick him up, haul him.
+say R 9
+wait 2
+say W 2 4
+hold A+RIGHT+DOWN
+wait 7
+release
+tap B
+wait 2
+tap B
+wait 2
+hold LEFT+UP
+wait 25
+snap drag
+release
+# A guard looking around (VR-01).
+say R 0
+wait 2
+say W 1 6
+say U 0 4 4 64
+wait 40
+snap look

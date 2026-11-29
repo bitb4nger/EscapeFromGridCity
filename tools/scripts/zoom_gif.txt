@@ -1,0 +1,17 @@
+# The README's alert GIF: spotted in VR-01, the camera pulls out, then back in.
+tap A
+wait 2
+say R 0
+wait 10
+say W 3 1
+rec start 2
+hold DOWN
+wait 10
+release
+say U 0 1 1 0
+wait 40
+say W 6 6
+say U 0 1 4 128
+wait 330
+wait 30
+rec stop alert_zoom

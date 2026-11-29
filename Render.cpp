@@ -1,5 +1,7 @@
-// Drawing. The room is a fixed isometric view: a tile is a 16x8 diamond, the
-// 8x8 floor spans the screen's width, a height level is 8 px. Walls are drawn
+// Drawing. The room is an isometric view: at 1x a tile is a 16x8 diamond, the
+// 8x8 floor spans the screen's width, a height level is 8 px. In play the
+// camera is zoomed to 2x and follows the player; an alert eases it out to 1x
+// (the whole room) and back in once it is over. Walls are drawn
 // back to front by diagonal (x + y), with each actor drawn right after its
 // own tile's diagonal, so nearer walls cover it (the painter's algorithm, no
 // depth buffer). Then every actor is drawn again as a dotted outline: on top
@@ -19,12 +21,16 @@ const uint16_t PALETTE[16] = {
     0xF35, 0x613, 0xFC3, 0xC6F, 0xEEF, 0x556, 0xF23, 0x3B5,
 };
 
-static const int LEVEL = 8;         // px per height level
-static int OY16 = 36 * 16;          // the floor's back corner, in 1/16 px
+static const int LEVEL = 8;         // px per height level (at 1x)
+static int OX16 = 64 * 16;          // the floor's back corner on screen, in 1/16 px
+static int OY16 = 36 * 16;
+static int Z = 16;                  // zoom, in 1/16: 16 is 1x, 32 is 2x
 
-// World (1/256 tile) to screen, in 1/16 px and in px. z is in px.
-static inline int sx16(int x, int y)        { return 1024 + ((x - y) >> 1); }
-static inline int sy16(int x, int y, int z) { return OY16 + ((x + y) >> 2) - z * 16; }
+// World (1/256 tile) to screen, in 1/16 px and in px. z is in px at 1x.
+static inline int sx16(int x, int y)        { return OX16 + (((x - y) * Z) >> 5); }
+static inline int sy16(int x, int y, int z) { return OY16 + (((x + y) * Z) >> 6) - z * Z; }
+static inline int zs(int px)                { return (px * Z) >> 4; }    // a 1x length at this zoom
+static inline bool big()                    { return Z >= 24; }         // the 2x sprites
 static inline int SX(int x, int y)          { return sx16(x, y) >> 4; }
 static inline int SY(int x, int y, int z = 0) { return sy16(x, y, z) >> 4; }
 
@@ -41,6 +47,13 @@ static const uint8_t REMAP_G[5] = { 0, C_GUARD, C_GUARD_DK, C_YELLOW, C_GRAY };
 static const uint8_t REMAP_BOX[5] = { 0, C_PLAYER, C_PLAYER_DK, C_LEFT, C_PLAYER };
 static const uint8_t REMAP_ICON[5] = { 0, C_WHITE, C_GRAY, C_EDGE, C_ALERT };
 static const uint8_t *const ICONS[IT_COUNT] = { SPR_I_HANDS, SPR_I_KNIFE, SPR_I_PISTOL, SPR_I_BOX, SPR_I_DECOY };
+
+// The 2x sheet's colours: roles 5 shade, 6 dark detail, 7 white, 8 laser,
+// 9 and 10 the box's feet.
+static const uint8_t REMAP2_P[11] = { 0, C_PLAYER, C_EXIT, C_WHITE, C_EDGE, C_PLAYER_DK, C_RIGHT, C_WHITE, C_ALERT, C_EXIT, C_PLAYER };
+static const uint8_t REMAP2_G[11] = { 0, C_GUARD, C_GUARD_DK, C_YELLOW, C_GRAY, C_RIGHT, C_RIGHT, C_WHITE, C_ALERT, 0, 0 };
+static const uint8_t REMAP2_BOX[11] = { 0, C_PLAYER, C_PLAYER_DK, C_WHITE, C_PLAYER, C_LEFT, C_RIGHT, C_WHITE, C_ALERT, C_EXIT, C_PLAYER };
+static uint32_t drawFrame;          // the frame being drawn, for idle animations
 
 static void sprite(const uint8_t *spr, int x, int y, bool flip, const uint8_t *remap, bool xray) {
     int w = spr[0], h = spr[1], stride = (w + 1) >> 1;
@@ -72,9 +85,47 @@ static const uint8_t *const P_WALK[2][4] = {
 static const uint8_t *const G_WALK[2][4] = {
     { SPR_G_BACK,  SPR_G_BACK_W1,  SPR_G_BACK,  SPR_G_BACK_W2 },
     { SPR_G_FRONT, SPR_G_FRONT_W1, SPR_G_FRONT, SPR_G_FRONT_W2 } };
+static const uint8_t *const P2_WALK[2][4] = {
+    { SPR2_P_BACK,  SPR2_P_BACK_W1,  SPR2_P_BACK,  SPR2_P_BACK_W2 },
+    { SPR2_P_FRONT, SPR2_P_FRONT_W1, SPR2_P_FRONT, SPR2_P_FRONT_W2 } };
+static const uint8_t *const P2_SNEAK[4] = { SPR2_P_CROUCH, SPR2_P_CROUCH_W1, SPR2_P_CROUCH, SPR2_P_CROUCH_W2 };
+static const uint8_t *const G2_WALK[2][4] = {
+    { SPR2_G_BACK,  SPR2_G_BACK_W1,  SPR2_G_BACK,  SPR2_G_BACK_W2 },
+    { SPR2_G_FRONT, SPR2_G_FRONT_W1, SPR2_G_FRONT, SPR2_G_FRONT_W2 } };
 
 // ---------------------------------------------------------------------------
 // Pieces of the room
+
+// Lines are clipped to the play area (x 0..127, y 8..119) before they are
+// stepped, so the parts of a zoomed room that are off screen cost nothing.
+// Cohen-Sutherland. dots: every other pixel, on the x-ray's checker.
+static const int CX0 = 0, CX1 = 127, CY0 = 8, CY1 = 119;
+static inline int outcode(int x, int y) {
+    return (x < CX0 ? 1 : x > CX1 ? 2 : 0) | (y < CY0 ? 4 : y > CY1 ? 8 : 0);
+}
+static void cline(int x0, int y0, int x1, int y1, uint8_t c, bool dots = false) {
+    int a = outcode(x0, y0), b = outcode(x1, y1);
+    while (a | b) {
+        if (a & b) return;
+        int o = a ? a : b, x, y;
+        if (o & 8)      { x = x0 + (x1 - x0) * (CY1 - y0) / (y1 - y0); y = CY1; }
+        else if (o & 4) { x = x0 + (x1 - x0) * (CY0 - y0) / (y1 - y0); y = CY0; }
+        else if (o & 2) { y = y0 + (y1 - y0) * (CX1 - x0) / (x1 - x0); x = CX1; }
+        else            { y = y0 + (y1 - y0) * (CX0 - x0) / (x1 - x0); x = CX0; }
+        if (o == a) { x0 = x; y0 = y; a = outcode(x0, y0); }
+        else        { x1 = x; y1 = y; b = outcode(x1, y1); }
+    }
+    if (!dots) { gfx_line(x0, y0, x1, y1, c); return; }
+    int dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y1 - y0 : y0 - y1;
+    int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx - dy;
+    for (;;) {
+        if (!((x0 + y0) & 1)) gfx_pixel(x0, y0, c);
+        if (x0 == x1 && y0 == y1) break;
+        int e2 = err << 1;
+        if (e2 > -dy) { err -= dy; x0 += sx; }
+        if (e2 < dx)  { err += dx; y0 += sy; }
+    }
+}
 
 static uint8_t hAt(int tx, int ty) {
     if (tx < 0 || ty < 0 || tx >= N || ty >= N) return 0;
@@ -84,8 +135,8 @@ static uint8_t hAt(int tx, int ty) {
 static void grid() {
     for (int i = 0; i <= N; i++) {
         int a = i * TILE;
-        gfx_line(SX(a, 0), SY(a, 0), SX(a, 2048), SY(a, 2048), C_GRID);
-        gfx_line(SX(0, a), SY(0, a), SX(2048, a), SY(2048, a), C_GRID);
+        cline(SX(a, 0), SY(a, 0), SX(a, 2048), SY(a, 2048), C_GRID);
+        cline(SX(0, a), SY(0, a), SX(2048, a), SY(2048, a), C_GRID);
     }
 }
 
@@ -99,7 +150,53 @@ static void quad(int x0, int y0, int z0, int x1, int y1, int z1,
 }
 
 static void edge(int x0, int y0, int z0, int x1, int y1, int z1) {
-    gfx_line(SX(x0, y0), SY(x0, y0, z0), SX(x1, y1), SY(x1, y1, z1), C_EDGE);
+    cline(SX(x0, y0), SY(x0, y0, z0), SX(x1, y1), SY(x1, y1, z1), C_EDGE);
+}
+
+static void dedge(int x0, int y0, int z0, int x1, int y1, int z1) {
+    cline(SX(x0, y0), SY(x0, y0, z0), SX(x1, y1), SY(x1, y1, z1), C_EDGE, true);
+}
+
+// A wall column standing between the camera and the player is drawn as a
+// dotted wireframe with nothing filled, so you can see yourself behind it.
+// In front means a later diagonal; it must overlap the player's sprite
+// across the screen and rise above the player's feet.
+static bool ghostly(int tx, int ty) {
+    const Player &p = S.p;
+    if (tx + ty <= (p.x >> 8) + (p.y >> 8)) return false;
+    // Across the screen, 1/16 px: the block is a diamond TILE wide; it has to
+    // reach at least 3 px into the sprite's middle to count.
+    int d = (((p.x - p.y) - (tx - ty) * TILE) * Z) >> 5;
+    int a = (d < 0 ? -d : d) - zs(3) * 16;      // nearest sprite column to the block's middle
+    int half = (TILE * Z) >> 5;
+    if (a >= half) return false;
+    if (a < 0) a = 0;
+    // The top face's silhouette there (it slopes 1 in 2 from the back corner)
+    // must rise above the player's feet.
+    int top = sy16(tx * TILE, ty * TILE, S.h[ty][tx] * LEVEL) + a / 2;
+    return top < sy16(p.x, p.y, 0) - 32;
+}
+
+// Is a wall column wholly outside the play area? (Its screen box: the left
+// and right corners across, the top's back corner to the floor's front corner.)
+static bool offScreen(int tx, int ty) {
+    int X0 = tx * TILE, Y0 = ty * TILE;
+    if (SX(X0, Y0 + TILE) > CX1 || SX(X0 + TILE, Y0) < CX0) return true;
+    return SY(X0, Y0, S.h[ty][tx] * LEVEL) > CY1 || SY(X0 + TILE, Y0 + TILE) < CY0;
+}
+
+static void ghostBlock(int tx, int ty) {
+    int top = S.h[ty][tx] * LEVEL;
+    int X0 = tx * TILE, X1 = X0 + TILE, Y0 = ty * TILE, Y1 = Y0 + TILE;
+    dedge(X0, Y0, top, X1, Y0, top);
+    dedge(X1, Y0, top, X1, Y1, top);
+    dedge(X1, Y1, top, X0, Y1, top);
+    dedge(X0, Y1, top, X0, Y0, top);
+    dedge(X0, Y1, 0, X1, Y1, 0);
+    dedge(X1, Y1, 0, X1, Y0, 0);
+    dedge(X0, Y1, 0, X0, Y1, top);
+    dedge(X1, Y1, 0, X1, Y1, top);
+    dedge(X1, Y0, 0, X1, Y0, top);
 }
 
 // One wall column. Faces and edges that another wall of the same height or
@@ -144,9 +241,10 @@ static void keycard(uint32_t frame) {
     int X = S.cardX * TILE + 128, Y = S.cardY * TILE + 128;
     int z = 4 + (fx::isin((int)frame * 8) * 2 / 256);
     int x = SX(X, Y), y = SY(X, Y, z);
-    gfx_hline(x - 1, SY(X, Y) + 1, 3, C_GRID);       // its shadow
-    int16_t p[8] = { (int16_t)(x * 16), (int16_t)((y - 3) * 16), (int16_t)((x + 3) * 16), (int16_t)(y * 16),
-                     (int16_t)(x * 16), (int16_t)((y + 3) * 16), (int16_t)((x - 3) * 16), (int16_t)(y * 16) };
+    int k = zs(3);
+    gfx_hline(x - k / 3, SY(X, Y) + 1, 2 * (k / 3) + 1, C_GRID);   // its shadow
+    int16_t p[8] = { (int16_t)(x * 16), (int16_t)((y - k) * 16), (int16_t)((x + k) * 16), (int16_t)(y * 16),
+                     (int16_t)(x * 16), (int16_t)((y + k) * 16), (int16_t)((x - k) * 16), (int16_t)(y * 16) };
     fillConvex(p, 4, C_YELLOW);
 }
 
@@ -174,7 +272,7 @@ static void fan(int x, int y, const Cone &c, uint8_t col) {
                          (int16_t)sx16(c.x[k], c.y[k]), (int16_t)sy16(c.x[k], c.y[k], 0),
                          (int16_t)sx16(c.x[k + 1], c.y[k + 1]), (int16_t)sy16(c.x[k + 1], c.y[k + 1], 0) };
         fillConvex(t, 3, col, 0);
-        gfx_line(t[2] >> 4, t[3] >> 4, t[4] >> 4, t[5] >> 4, col);
+        cline(t[2] >> 4, t[3] >> 4, t[4] >> 4, t[5] >> 4, col);
     }
 }
 
@@ -199,10 +297,11 @@ static void cameras(uint32_t frame) {
     for (int i = 0; i < S.nc; i++) {
         int x = SX(S.camX[i], S.camY[i]), y = SY(S.camX[i], S.camY[i], 20);
         int cs = fx::icos(S.camFace[i]), sn = fx::isin(S.camFace[i]);
-        int lx = x + (cs - sn) * 3 / 362, ly = y + (cs + sn) * 3 / 724;
-        gfx_line(x, y - 3, x, y + 3, C_GRAY);                 // the bracket
-        gfx_fillRect(x - 2, y - 2, 5, 4, C_PURPLE);
-        gfx_rect(x - 2, y - 2, 5, 4, C_WHITE);
+        int lx = x + (cs - sn) * zs(3) / 362, ly = y + (cs + sn) * zs(3) / 724;
+        int r = zs(2);
+        gfx_line(x, y - zs(3), x, y + zs(3), C_GRAY);         // the bracket
+        gfx_fillRect(x - r, y - r, 2 * r + 1, 2 * r, C_PURPLE);
+        gfx_rect(x - r, y - r, 2 * r + 1, 2 * r, C_WHITE);
         gfx_pixel(lx, ly, S.camSees[i] && (frame & 4) ? C_ALERT : C_WHITE);
     }
 }
@@ -212,21 +311,78 @@ static void drawPlayer(bool xray) {
     int x = SX(p.x, p.y), y = SY(p.x, p.y);
     bool front, flip;
     view(p.face, front, flip);
-    if (!xray) gfx_hline(x - 3, y + 1, 7, C_GRID);              // contact shadow
+    if (!xray) gfx_hline(x - zs(3), y + 1, 2 * zs(3) + 1, C_GRID);   // contact shadow
+    int cycle = p.moving ? (p.step >> 2) & 3 : 0;
+    if (big()) {
+        if (S.inBox) {
+            const uint8_t *b = p.moving ? ((cycle & 1) ? SPR2_BOX_W1 : SPR2_BOX_W2)
+                             : ((drawFrame & 127) < 16 ? SPR2_BOX_PEEK : SPR2_BOX);
+            sprite(b, x, y + 1, flip, REMAP2_BOX, xray);
+            return;
+        }
+        const uint8_t *spr;
+        if (p.crouch)                  spr = front ? P2_SNEAK[cycle] : SPR2_P_CROUCH_B;
+        else if (S.swishTimer && front) spr = SPR2_P_KNIFE;
+        else if (S.aiming && front)    spr = SPR2_P_AIM;
+        else if (S.carry >= 0 && !front) spr = (cycle & 2) ? SPR2_P_DRAG_W2 : SPR2_P_DRAG_W1;
+        else                           spr = P2_WALK[front][cycle];
+        sprite(spr, x, y, flip, REMAP2_P, xray);
+        return;
+    }
     if (S.inBox) { sprite(SPR_BOX, x, y + 1, false, REMAP_BOX, xray); return; }
     const uint8_t *spr = p.crouch ? (front ? SPR_P_CROUCH : SPR_P_CROUCH_B)
-                                  : P_WALK[front][p.moving ? (p.step >> 2) & 3 : 0];
+                                  : P_WALK[front][cycle];
     sprite(spr, x, y, flip, REMAP_P, xray);
 }
 
 static void drawGuard(const Guard &g, bool xray) {
     int x = SX(g.x, g.y), y = SY(g.x, g.y);
-    if (g.st == KO) { sprite(SPR_G_KO, x, y, false, REMAP_G, xray); return; }
+    if (g.st == KO) {
+        if (big()) sprite(SPR2_G_KO, x, y, false, REMAP2_G, xray);
+        else       sprite(SPR_G_KO, x, y, false, REMAP_G, xray);
+        return;
+    }
     bool front, flip;
     view(g.face, front, flip);
-    if (!xray) gfx_hline(x - 3, y + 1, 7, C_GRID);
+    if (!xray) gfx_hline(x - zs(3), y + 1, 2 * zs(3) + 1, C_GRID);
     bool walking = g.st == PATROL || g.st == INVESTIGATE || (g.st == CHASE && !g.timer);
-    sprite(G_WALK[front][walking ? ((g.x + g.y) >> 5) & 3 : 0], x, y, flip, REMAP_G, xray);
+    int cycle = walking ? ((g.x + g.y) >> 5) & 3 : 0;
+    if (big()) {
+        // Standing at a corner, he turns his head now and then.
+        const uint8_t *spr = (g.st == LOOK && front && (g.timer & 32)) ? SPR2_G_LOOK : G2_WALK[front][cycle];
+        sprite(spr, x, y, flip, REMAP2_G, xray);
+        return;
+    }
+    sprite(G_WALK[front][cycle], x, y, flip, REMAP_G, xray);
+}
+
+// Guards the zoomed camera can't see get an arrow on the screen's edge,
+// pointing at them. It flashes while he can see you or is hunting you.
+static void edgeArrows(uint32_t frame) {
+    if (!big()) return;
+    for (int i = 0; i < S.ng; i++) {
+        const Guard &g = S.g[i];
+        if (g.st == KO) continue;
+        int x = SX(g.x, g.y), y = SY(g.x, g.y) - 10;
+        if (x >= 0 && x < 128 && y >= 8 && y < 120) continue;
+        int dx = x - 64, dy = y - 64;
+        // Scale (dx, dy) onto the play area's border (x 4..123, y 12..115).
+        int kx = dx ? (dx > 0 ? 59 * 256 / dx : -60 * 256 / dx) : 1 << 20;
+        int ky = dy ? (dy > 0 ? 51 * 256 / dy : -52 * 256 / dy) : 1 << 20;
+        int k = kx < ky ? kx : ky;
+        int ax = 64 + dx * k / 256, ay = 64 + dy * k / 256;
+        // A triangle pointing along (dx, dy): its tip 4 px out, base 3 px either side.
+        int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
+        int len = adx > ady ? adx + ady / 2 : ady + adx / 2;   // near enough to the length
+        if (!len) continue;
+        int ux = dx * 16 / len, uy = dy * 16 / len;          // unit vector, in 1/16
+        int16_t t[6] = { (int16_t)(ax * 16 + ux * 4), (int16_t)(ay * 16 + uy * 4),
+                         (int16_t)(ax * 16 - ux * 2 - uy * 3), (int16_t)(ay * 16 - uy * 2 + ux * 3),
+                         (int16_t)(ax * 16 - ux * 2 + uy * 3), (int16_t)(ay * 16 - uy * 2 - ux * 3) };
+        bool hot = g.sees || g.st == CHASE || g.st == INVESTIGATE;
+        uint8_t c = hot ? ((frame & 4) ? C_ALERT : C_YELLOW) : C_GUARD;
+        fillConvex(t, 3, c);
+    }
 }
 
 static void room(uint32_t frame) {
@@ -237,7 +393,7 @@ static void room(uint32_t frame) {
     cones();
     if (S.decoyTimer) {
         int x = SX(S.decoyX, S.decoyY), y = SY(S.decoyX, S.decoyY);
-        int r = 2 + (int)(S.decoyTimer % 15);
+        int r = zs(2 + (int)(S.decoyTimer % 15));
         gfx_ellipse(x, y, r, r / 2, C_YELLOW);
         sprite(SPR_DECOY, x, y, false, REMAP_ICON, false);
     }
@@ -247,7 +403,8 @@ static void room(uint32_t frame) {
         for (int x = 0; x < N; x++) {
             int y = s - x;
             if (y < 0 || y >= N) continue;
-            if (S.h[y][x]) block(x, y);
+            if (!S.h[y][x] || offScreen(x, y)) continue;
+            if (ghostly(x, y)) ghostBlock(x, y); else block(x, y);
         }
         for (int i = 0; i < S.ng; i++)
             if ((S.g[i].x >> 8) + (S.g[i].y >> 8) == s) drawGuard(S.g[i], false);
@@ -270,25 +427,29 @@ static void room(uint32_t frame) {
         gfx_fillRect(x1 - 1, y1 - 1, 3, 3, (frame & 2) ? C_WHITE : C_ALERT);
         if (hit >= 0) {                         // a lock: brackets round the guard
             int gx = SX(S.g[hit].x, S.g[hit].y), gy = SY(S.g[hit].x, S.g[hit].y);
-            gfx_rect(gx - 6, gy - 16, 13, 18, C_ALERT);
+            if (big()) gfx_rect(gx - 8, gy - 25, 17, 27, C_ALERT);
+            else       gfx_rect(gx - 6, gy - 16, 13, 18, C_ALERT);
         }
     }
     if (S.shotTimer)
         gfx_line(SX(S.p.x, S.p.y), SY(S.p.x, S.p.y, 9), SX(S.shotX, S.shotY), SY(S.shotX, S.shotY, 9), C_WHITE);
-    if (S.swishTimer) {
+    bool pf, pflip;
+    view(S.p.face, pf, pflip);
+    if (S.swishTimer && !(big() && pf)) {       // (the 2x front sprite draws its own swing)
         int cs = fx::icos(S.p.face), sn = fx::isin(S.p.face);
-        int x = SX(S.p.x, S.p.y) + (cs - sn) * 8 / 362, y = SY(S.p.x, S.p.y, 8) + (cs + sn) * 8 / 724;
-        int t = 6 - S.swishTimer;
-        gfx_line(x - 3 + t, y - 4 + t, x + 3 - t / 2, y + 2, C_WHITE);
+        int x = SX(S.p.x, S.p.y) + (cs - sn) * zs(8) / 362, y = SY(S.p.x, S.p.y, 8) + (cs + sn) * zs(8) / 724;
+        int t = zs(6 - S.swishTimer);
+        gfx_line(x - zs(3) + t, y - zs(4) + t, x + zs(3) - t / 2, y + zs(2), C_WHITE);
     }
 
     // "!" and "?" over heads.
     for (int i = 0; i < S.ng; i++) {
         const Guard &g = S.g[i];
         if (!g.mark) continue;
-        int x = SX(g.x, g.y), y = SY(g.x, g.y) - 22;
+        int x = SX(g.x, g.y), y = SY(g.x, g.y) - (big() ? 30 : 22);
         text35(x - 1, y, g.st == CHASE ? "!" : "?", g.st == CHASE ? C_ALERT : C_YELLOW);
     }
+    edgeArrows(frame);
 }
 
 // ---------------------------------------------------------------------------
@@ -353,10 +514,55 @@ static void hud() {
 
 static void centre(int y, const char *s, uint8_t c) { text35(64 - text35Width(s) / 2, y, s, c); }
 
+// ---------------------------------------------------------------------------
+// The camera. In play it is zoomed to 2x and follows the player; an alert
+// eases it out to the whole room at 1x and back in when the alert ends.
+
+static const int ZOOM_FRAMES = 12;      // 0.4 s each way
+static int zoomT;                       // 0 = zoomed in, ZOOM_FRAMES = out
+static int camX, camY;                  // the point it follows (world), smoothed
+static int roomTop;                     // the tallest wall, in px at 1x
+
+void cameraReset() {
+    zoomT = 0;
+    camX = S.p.x; camY = S.p.y;
+    int h = 0;
+    for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) if (S.h[y][x] > h) h = S.h[y][x];
+    roomTop = h * LEVEL;
+}
+
+void cameraTick() {
+    if (S.level == ALERT) { if (zoomT < ZOOM_FRAMES) zoomT++; }
+    else if (zoomT > 0) zoomT--;
+    camX += (S.p.x - camX) / 4;
+    camY += (S.p.y - camY) / 4;
+}
+
+static void cameraApply() {
+    int t = zoomT * 256 / ZOOM_FRAMES;          // smoothstep it
+    int k = t * t * (768 - 2 * t) >> 16;        // 0..256
+    Z = 32 - (16 * k >> 8);
+    // Follow: the followed point at (64, 74), kept within the room.
+    int fx = 64 * 16 - (((camX - camY) * Z) >> 5);
+    int fy = 74 * 16 - (((camX + camY) * Z) >> 6);
+    int half = 64 * Z;                          // the floor's half-width, 1/16 px
+    if (fx > half) fx = half;
+    if (fx < 128 * 16 - half) fx = 128 * 16 - half;
+    int lo = 120 * 16 - 64 * Z, hi = 10 * 16 + roomTop * Z;
+    if (fy < lo) fy = lo;
+    if (fy > hi) fy = hi;
+    // Out: the old fixed view of the whole room.
+    OX16 = fx + ((64 * 16 - fx) * k >> 8);
+    OY16 = fy + ((46 * 16 - fy) * k >> 8);
+}
+
 void renderPlay(uint32_t frame) {
-    OY16 = 46 * 16;
+    drawFrame = frame;
+    cameraApply();
     gfx_clear(C_BG);
+    gfx_setClip(0, 8, 128, 112);        // the HUD's bars are drawn over the rest
     room(frame);
+    gfx_resetClip();
     hud();
 }
 
@@ -503,7 +709,7 @@ void renderSelect(uint8_t sel, const uint8_t *best, uint32_t frame) {
 }
 
 void renderTitle(uint32_t frame) {
-    OY16 = 62 * 16;
+    Z = 16; OX16 = 64 * 16; OY16 = 62 * 16;
     gfx_clear(C_BG);
     grid();
 

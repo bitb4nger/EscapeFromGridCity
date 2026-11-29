@@ -2,6 +2,8 @@
 rec start 2
 wait 40
 tap A
+wait 20
+tap A
 wait 10
 hold RIGHT+DOWN
 wait 26

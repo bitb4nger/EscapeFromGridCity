@@ -89,6 +89,7 @@ static bool roomOpen(uint8_t i) { return i == 0 || saved.best[i - 1]; }
 static void startRoom(uint8_t r) {
     S.screen = PLAY;
     loadRoom(r);
+    cameraReset();
     lastLevel = 0xFF;
     chgame.clearButtonState();
 }
@@ -192,6 +193,7 @@ void loop() {
             break;
         }
         tick(held, hit, let);
+        cameraTick();
         playSounds(S.snd);
         if (S.screen == CLEAR) {
             prevBest = saved.best[S.room];
