@@ -160,6 +160,13 @@ so put it next to a back wall.
 
 ## Building and uploading
 
+The Arduino IDE needs the sketch folder to match `GridCity.ino`, so clone
+the repo into a folder named `GridCity`:
+
+```bash
+git clone https://github.com/bitb4nger/EscapeFromGridCity GridCity
+```
+
 With the CHGame repo's tools installed (`pip install -e .[sim]` in its root):
 
 ```bash
