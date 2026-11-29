@@ -1,0 +1,73 @@
+# v0.41 data crystals: pick up, get out, results, log, map, VR-00, ending.
+tap A
+wait 4
+say C 12
+say X 0
+tap RIGHT
+wait 2
+tap LEFT
+wait 10
+snap map_none
+# VR-03: the first crystal, between the blocks.
+say R 2
+wait 10
+snap vr03
+say W 4 4
+wait 8
+snap vr03_near
+say W 4 5
+wait 3
+snap pickup
+say G
+say W 6 2
+wait 3
+say W 7 7
+wait 3
+say G
+snap results
+tap A
+wait 70
+snap log1
+tap A
+wait 6
+say G
+# VR-06: the crystal behind walls (x-ray glint).
+say R 5
+wait 10
+snap vr06
+# Six held: the seventh, in VR-12's far corner.
+say X 6
+say R 11
+wait 6
+say W 1 7
+wait 3
+snap vr12_pickup
+say W 7 1
+wait 3
+say W 7 7
+wait 3
+snap results7
+tap A
+wait 80
+snap log7
+tap A
+wait 10
+snap map_secret
+tap LEFT
+tap LEFT
+tap LEFT
+wait 2
+tap DOWN
+wait 10
+snap map_vr00
+tap A
+wait 12
+snap vr00
+say W 7 1
+wait 3
+say W 7 7
+wait 3
+tap A
+wait 90
+snap ending
+say G

@@ -163,6 +163,7 @@ void loadRoom(uint8_t idx) {
     memset(&S, 0, sizeof S);
     S.screen = keep;
     S.room = idx;
+    S.crystX = 0xFF;
     const RoomDef &r = ROOMS[idx];
     loadMap(r.map);
     for (int y = 0; y < N; y++)
@@ -170,6 +171,7 @@ void loadRoom(uint8_t idx) {
             char ch = r.map[y * N + x];
             if (ch == 'P') { S.p.x = x * TILE + 128; S.p.y = y * TILE + 128; S.p.face = 32; }
             if (ch == 'K') { S.cardX = x; S.cardY = y; }
+            if (ch == 'C') { S.crystX = x; S.crystY = y; }
             if (ch == 'E') { S.exitX = x; S.exitY = y; }
         }
     S.ng = r.nGuards;
@@ -542,6 +544,10 @@ void tick(uint8_t held, uint8_t pressed, uint8_t released) {
     int cx = S.cardX * TILE + 128, cy = S.cardY * TILE + 128;
     if (!S.hasCard && dist2(S.p.x - cx, S.p.y - cy) < 110 * 110) {
         S.hasCard = true; S.snd |= SND_CARD; say("KEYCARD");
+    }
+    if (S.crystX != 0xFF && !S.hasCrystal &&
+        dist2(S.p.x - (S.crystX * TILE + 128), S.p.y - (S.crystY * TILE + 128)) < 110 * 110) {
+        S.hasCrystal = true; S.snd |= SND_CRYSTAL; say("DATA CRYSTAL");
     }
     bool on = (S.p.x >> 8) == S.exitX && (S.p.y >> 8) == S.exitY;
     if (on && !S.onExit) {

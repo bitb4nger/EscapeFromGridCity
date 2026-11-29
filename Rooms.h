@@ -1,6 +1,8 @@
 // The VR rooms. Each room is an 8x8 grid of tiles, written as text:
 //   '.'   floor          '1'-'7'  a wall or crate that many levels high
 //   'P'   player start   'K'      keycard        'E'  exit pad
+//   'C'   a data crystal, in a few rooms: carry it out through the exit pad
+//         to keep it
 // Rows run along +x (screen down-right), the eight rows go along +y (screen
 // down-left), so row 0 and column 0 are the back walls.
 // Guards walk their waypoints in a loop (tile x, y), pathing around walls.
@@ -64,7 +66,7 @@ static const RoomDef ROOMS[] = {
       "3...2.K."
       "3...2..."
       "3......."
-      "3.22.22."
+      "3.22C22."
       "3......."
       "3..1...E",
       2, { { 2, { 6, 1 }, { 4, 4 } },
@@ -102,7 +104,7 @@ static const RoomDef ROOMS[] = {
       "33333333"
       "3P..2..."
       "3...2..."
-      "3.2.2.1."
+      "3.2C2.1."
       "3.2....."
       "3.2222.."
       "3.....K."
@@ -130,7 +132,7 @@ static const RoomDef ROOMS[] = {
       "3P..2..K"
       "3...2..."
       "3.1...1."
-      "3...2..."
+      "3...2C.."
       "32.222.2"
       "3......."
       "3.1..1.E",
@@ -143,7 +145,7 @@ static const RoomDef ROOMS[] = {
       "33333333"
       "3P......"
       "3.222.2."
-      "3......."
+      "3......C"
       "3.2.222."
       "3.....K."
       "3.222.2."
@@ -158,7 +160,7 @@ static const RoomDef ROOMS[] = {
       "3...2.K."
       "3.1.2..."
       "3......."
-      "3..2.2.."
+      "3..2C2.."
       "3......."
       "3.1...2E",
       3, { { 1, { 3 }, { 4 }, 0 },
@@ -170,7 +172,7 @@ static const RoomDef ROOMS[] = {
       "33333333"
       "3P.....K"
       "3.2.2.2."
-      "3......."
+      "3....C.."
       "3.2.2.2."
       "3......."
       "3.2.2.2."
@@ -188,15 +190,53 @@ static const RoomDef ROOMS[] = {
       "3......."
       "33.33.33"
       "3......."
-      "3.1..1.E",
+      "3C1..1.E",
       3, { { 2, { 5, 7 }, { 2, 2 } },
            { 2, { 1, 6 }, { 6, 6 } },
            { 1, { 3 }, { 4 }, 0 } },
       2, { { 2, 5, 2, 5 }, { 5, 5, 5, 5 } },
       30 * 75, 0,
       2, { { 1, 4, 0, 30 }, { 7, 6, 128, 40 } } },
+    // The secret room: it opens on the map once you hold every data crystal.
+    { "VR-00",                              // the core: crystal pillars
+      "33333333"
+      "3P..4..K"
+      "3...4..."
+      "3.6...6."
+      "3......."
+      "34.5.5.4"
+      "3......."
+      "3.6...6E",
+      3, { { 2, { 2, 7 }, { 4, 4 } },
+           { 2, { 1, 6 }, { 6, 6 } },
+           { 1, { 5 }, { 2 }, 64 } },
+      2, { { 2, 5, 2, 5 }, { 6, 5, 6, 5 } },
+      30 * 80, 0,
+      2, { { 1, 3, 0, 30 }, { 7, 2, 128, 40 } } },
 };
 static const uint8_t ROOM_COUNT = sizeof(ROOMS) / sizeof(ROOMS[0]);
+static const uint8_t MAIN_ROOMS = 12;           // on the city map's grid
+static const uint8_t SECRET_ROOM = 12;          // VR-00
+
+// The data logs: a crystal you get out with unlocks the next one, in order,
+// whichever room it came from. The last is VR-00's ending.
+static const uint8_t LOG_COUNT = 7;
+static const char *const LOGS[LOG_COUNT + 1] = {
+    "YOU FOUND ONE. GOOD.\nTHESE AREN'T PICKUPS.\nTHEY'RE PIECES OF YOU\nTHE SIM CUT AWAY.",
+    "YOUR NAME WAS NEVER\n'TRAINEE'. THEY WROTE\nOVER IT ON DAY ONE.\nKEEP DIGGING.",
+    "THE GUARDS ARE ALL\nCOPIES OF ONE MAN.\nHE VOLUNTEERED TOO.\nHE STAYED TOO LONG.",
+    "THE CAMERAS DON'T\nRECORD. THEY ERASE.\nEVERY ROOM YOU CLEAR,\nTHEY BUILD AGAIN.",
+    "THE EXIT PADS NEVER\nLED OUT. THEY LED\nDEEPER. YOU KNOW\nTHAT NOW.",
+    "I'M IN HERE TOO.\nSECTOR ZERO: THE CORE.\nBRING ME THE LAST ONE\nAND I CAN OPEN IT.",
+    "THAT'S ALL OF YOU.\nTHE CORE IS OPEN:\nVR-00, ON THE MAP.\nCOME AND FIND ME.",
+    "YOU MADE IT.\nTHE GRID IS COMING\nAPART AROUND US.\nTHIS TIME THE DOOR\nIS REAL. RUN.",
+};
+
+// Does a room hold a data crystal?
+static inline bool roomHasCrystal(uint8_t i) {
+    for (const char *m = ROOMS[i].map; *m; m++) if (*m == 'C') return true;
+    return false;
+}
 
 // The title screen's skyline, drawn with the same renderer.
 static const char TITLE_MAP[] =

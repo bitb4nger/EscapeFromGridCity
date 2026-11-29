@@ -35,30 +35,36 @@ AUDIO_STEPS(S_SHOT)   = { AUDIO_STEP(3000, 600, 50) };
 AUDIO_STEPS(S_SWISH)  = { AUDIO_STEP(2500, 4500, 40) };
 AUDIO_STEPS(S_PLACE)  = { AUDIO_STEP(900, 0, 30), AUDIO_STEP(1400, 0, 30) };
 AUDIO_STEPS(S_MENU)   = { AUDIO_STEP(2200, 0, 15) };
+AUDIO_STEPS(S_CRYSTAL) = { AUDIO_STEP(2000, 0, 30), AUDIO_STEP(2600, 0, 30), AUDIO_STEP(3200, 0, 30),
+                           AUDIO_STEP(4000, 0, 70) };
 
 enum Sfx : uint8_t { FX_ALERT, FX_CARD, FX_KO, FX_CAUGHT, FX_CLEAR, FX_HUH, FX_LOCKED, FX_BEEP, FX_SELECT,
-                    FX_SHOT, FX_SWISH, FX_PLACE, FX_MENU };
+                    FX_SHOT, FX_SWISH, FX_PLACE, FX_MENU, FX_CRYSTAL };
 const audio::Effect SOUNDS[] = {
     AUDIO_EFFECT(S_ALERT, 6), AUDIO_EFFECT(S_CARD, 4), AUDIO_EFFECT(S_KO, 4),
     AUDIO_EFFECT(S_CAUGHT, 8), AUDIO_EFFECT(S_CLEAR, 7), AUDIO_EFFECT(S_HUH, 3),
     AUDIO_EFFECT(S_LOCKED, 3), AUDIO_EFFECT(S_BEEP, 1 | audio::SOFT), AUDIO_EFFECT(S_SELECT, 2),
     AUDIO_EFFECT(S_SHOT, 5), AUDIO_EFFECT(S_SWISH, 3), AUDIO_EFFECT(S_PLACE, 3), AUDIO_EFFECT(S_MENU, 1),
+    AUDIO_EFFECT(S_CRYSTAL, 4),
 };
 
 static void playSounds(uint16_t bits) {
     // The most important first: one effect sounds at a time.
-    static const uint16_t ORDER[11][2] = {
+    static const uint16_t ORDER[12][2] = {
         { SND_CAUGHT, FX_CAUGHT }, { SND_CLEAR, FX_CLEAR }, { SND_ALERT, FX_ALERT }, { SND_KO, FX_KO },
-        { SND_SHOT, FX_SHOT }, { SND_SWISH, FX_SWISH }, { SND_CARD, FX_CARD }, { SND_HUH, FX_HUH },
-        { SND_PLACE, FX_PLACE }, { SND_LOCKED, FX_LOCKED }, { SND_BEEP, FX_BEEP } };
-    for (uint8_t i = 0; i < 11; i++)
+        { SND_SHOT, FX_SHOT }, { SND_SWISH, FX_SWISH }, { SND_CRYSTAL, FX_CRYSTAL }, { SND_CARD, FX_CARD },
+        { SND_HUH, FX_HUH }, { SND_PLACE, FX_PLACE }, { SND_LOCKED, FX_LOCKED }, { SND_BEEP, FX_BEEP } };
+    for (uint8_t i = 0; i < 12; i++)
         if (bits & ORDER[i][0]) { audio::sfx(ORDER[i][1]); return; }
 }
 
 // ---------------------------------------------------------------------------
-// Saving: the best rank in each room.
+// Saving: a byte per room. The low 3 bits are the best rank (0 = not
+// cleared); the top bit is set once you have got out with its data crystal.
+// (v0.3 saves load unchanged: their top bits are clear.)
 
 struct SaveData { uint8_t best[MAX_ROOMS]; };
+static const uint8_t CRYSTAL_BIT = 0x80;
 static const uint32_t MAGIC = save::magic("EGCY");
 static SaveData saved;
 static bool dirty;
@@ -67,6 +73,22 @@ static bool dirty;
 
 static uint8_t lastLevel;
 static uint8_t prevBest;          // the room's best before this clear, for the results screen
+static int8_t  logIdx = -1;       // the data log this clear unlocked (LOG_COUNT: the ending), or -1
+static bool    logShow;           // the results screen has moved on to it
+static uint32_t logStart;         // the frame it opened, for the typing
+
+static inline uint8_t rankOf(uint8_t i) { return saved.best[i] & 7; }
+static uint8_t crystalsHeld() {
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < MAIN_ROOMS; i++) if (saved.best[i] & CRYSTAL_BIT) n++;
+    return n;
+}
+static uint8_t crystalsTotal() {
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < MAIN_ROOMS; i++) if (roomHasCrystal(i)) n++;
+    return n;
+}
+static bool secretOpen() { return crystalsHeld() >= crystalsTotal(); }
 
 static void toTitle() {
     S.screen = TITLE;
@@ -80,17 +102,22 @@ static uint8_t mapSel;
 static void toMap() {
     S.screen = SELECT;
     mapSel = 0;
-    while (mapSel + 1 < ROOM_COUNT && saved.best[mapSel]) mapSel++;
+    while (mapSel + 1 < MAIN_ROOMS && rankOf(mapSel)) mapSel++;
     chgame.clearButtonState();
 }
 
-static bool roomOpen(uint8_t i) { return i == 0 || saved.best[i - 1]; }
+static bool roomOpen(uint8_t i) {
+    if (i == SECRET_ROOM) return secretOpen();
+    return i == 0 || rankOf(i - 1);
+}
 
 static void startRoom(uint8_t r) {
     S.screen = PLAY;
     loadRoom(r);
+    if (saved.best[r] & CRYSTAL_BIT) S.crystX = 0xFF;     // already yours
     cameraReset();
     lastLevel = 0xFF;
+    logIdx = -1; logShow = false;
     chgame.clearButtonState();
 }
 
@@ -109,11 +136,12 @@ static void alertColours(uint8_t level) {
 //   R n      start room n            U g x y f  park guard g on a tile, facing f
 //   C n      mark rooms 0..n-1 cleared (for the city map)
 static bool debugHook(char cmd, const char *args) {
-    char b[96];
+    char b[160];
     switch (cmd) {
     case 'G': {
         int n = snprintf(b, sizeof b, "scr=%d room=%d p=%d,%d f%d eq=%d lvl=%d alerts=%d ko=%d card=%d rank=%d",
                          S.screen, S.room, S.p.x, S.p.y, S.p.face, S.equip, S.level, S.alerts, S.kos, S.hasCard, S.rank);
+        n += snprintf(b + n, sizeof b - n, " cry=%d/%d", S.hasCrystal, crystalsHeld());
         for (int i = 0; i < S.ng; i++)
             n += snprintf(b + n, sizeof b - n, " g%d=%d,%d,s%d,f%d", i, S.g[i].x, S.g[i].y, S.g[i].st, S.g[i].face);
         dbg::print(b); dbg::print("\n");
@@ -136,6 +164,14 @@ static bool debugHook(char cmd, const char *args) {
     case 'C': {                         // C n: count rooms 0..n-1 as cleared (rank B)
         int n = dbg::parseNum(args, 10);
         for (int i = 0; i < MAX_ROOMS; i++) saved.best[i] = i < n ? 3 : 0;
+        return true;
+    }
+    case 'X': {                         // X n: hold the data crystals of the first n crystal rooms
+        int n = dbg::parseNum(args, 10);
+        for (int i = 0; i < MAIN_ROOMS; i++) {
+            saved.best[i] &= ~CRYSTAL_BIT;
+            if (roomHasCrystal(i) && n > 0) { saved.best[i] |= CRYSTAL_BIT; n--; }
+        }
         return true;
     }
     }
@@ -178,7 +214,8 @@ void loop() {
         int step = (hit & RIGHT_BUTTON) ? 1 : (hit & LEFT_BUTTON) ? -1 :
                    (hit & DOWN_BUTTON) ? 4 : (hit & UP_BUTTON) ? -4 : 0;
         int n = mapSel + step;
-        if (step && n >= 0 && n < ROOM_COUNT) { mapSel = (uint8_t)n; audio::sfx(FX_MENU); }
+        bool ok = n >= 0 && (n < MAIN_ROOMS || (n == SECRET_ROOM && secretOpen()));
+        if (step && ok) { mapSel = (uint8_t)n; audio::sfx(FX_MENU); }
         if (hit & A_BUTTON) {
             if (roomOpen(mapSel)) { audio::sfx(FX_SELECT); startRoom(mapSel); }
             else audio::sfx(FX_LOCKED);
@@ -196,8 +233,14 @@ void loop() {
         cameraTick();
         playSounds(S.snd);
         if (S.screen == CLEAR) {
-            prevBest = saved.best[S.room];
-            if (S.rank > prevBest) { saved.best[S.room] = S.rank; dirty = true; }
+            prevBest = rankOf(S.room);
+            if (S.rank > prevBest) { saved.best[S.room] = (saved.best[S.room] & CRYSTAL_BIT) | S.rank; dirty = true; }
+            logIdx = -1; logShow = false;
+            if (S.hasCrystal && !(saved.best[S.room] & CRYSTAL_BIT)) {
+                saved.best[S.room] |= CRYSTAL_BIT; dirty = true;
+                logIdx = (int8_t)(crystalsHeld() - 1);
+            }
+            if (S.room == SECRET_ROOM) logIdx = LOG_COUNT;
         }
         break;
     case PAUSE:
@@ -225,9 +268,16 @@ void loop() {
         else if (hit & B_BUTTON) toMap();
         break;
     case CLEAR:
-        if (hit & A_BUTTON) {
-            if (S.room + 1 < ROOM_COUNT) startRoom(S.room + 1); else toMap();
-        } else if (hit & B_BUTTON) startRoom(S.room);
+        // A data crystal brought out: A reads its log before moving on.
+        if (logIdx >= 0 && !logShow) {
+            if (hit & A_BUTTON) { logShow = true; logStart = f; audio::sfx(FX_SELECT); break; }
+        } else if (hit & A_BUTTON) {
+            // Back to the map after the last room, VR-00, or the log that opens it.
+            bool map = S.room + 1 >= MAIN_ROOMS || logIdx == LOG_COUNT - 1;
+            if (map) toMap(); else startRoom(S.room + 1);
+            break;
+        }
+        if (hit & B_BUTTON) startRoom(S.room);
         else if (hit & START_BUTTON) toMap();
         break;
     }
@@ -246,7 +296,10 @@ void loop() {
     case PAUSE:  renderPlay(f); renderPause(); break;
     case ITEMS:  renderPlay(f); renderItems(); break;
     case CAUGHT: renderCaught(f); break;
-    case CLEAR:  renderClear(prevBest); break;
+    case CLEAR:
+        if (logShow) renderLog((uint8_t)logIdx, f - logStart);
+        else renderClear(prevBest, logIdx);
+        break;
     }
     dbg::markRenderEnd();
     gfx_flushAsync();

@@ -31,7 +31,7 @@ constexpr int DECOY_PULL = 896;     // guards this close go and look
 // Sounds the rules ask for this tick (bits).
 enum : uint16_t { SND_ALERT = 1, SND_CARD = 2, SND_KO = 4, SND_CAUGHT = 8, SND_CLEAR = 16,
                  SND_HUH = 32, SND_LOCKED = 64, SND_BEEP = 128,
-                 SND_SHOT = 256, SND_SWISH = 512, SND_PLACE = 1024 };
+                 SND_SHOT = 256, SND_SWISH = 512, SND_PLACE = 1024, SND_CRYSTAL = 2048 };
 
 struct Player {
     int16_t x, y;
@@ -60,6 +60,8 @@ struct State {
     uint8_t h[N][N];                // heights, [y][x]
     uint8_t cardX, cardY, exitX, exitY;
     bool    hasCard, onExit;
+    uint8_t crystX, crystY;         // the room's data crystal (0xFF: none here)
+    bool    hasCrystal;             // carrying it (it's yours once you're out)
     Player  p;
     Guard   g[MAXG];
     uint8_t ng;

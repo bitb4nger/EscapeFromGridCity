@@ -356,6 +356,57 @@ static void drawGuard(const Guard &g, bool xray) {
     sprite(G_WALK[front][cycle], x, y, flip, REMAP_G, xray);
 }
 
+// ---------------------------------------------------------------------------
+// Data crystals: a spinning wireframe octahedron. (x, y) is its middle in px,
+// r the half-width of its waist, hgt how far its points stand above and
+// below. clip: clip to the play area (in a room; not on other screens).
+static void crystal(int x, int y, int r, int hgt, uint32_t frame, bool dots, bool clip) {
+    uint8_t spin = (uint8_t)(frame * 5);
+    int ex[4], ey[4];
+    for (int k = 0; k < 4; k++) {
+        uint8_t a = (uint8_t)(spin + k * 64);
+        ex[k] = x + fx::icos(a) * r / 256;
+        ey[k] = y + fx::isin(a) * r / 640;              // the waist, foreshortened
+    }
+    uint8_t c1 = dots ? C_PURPLE : ((frame >> 2) % 3 == 0 ? C_WHITE : C_EDGE);
+    int ty = y - hgt, by = y + hgt * 3 / 4;
+    for (int k = 0; k < 4; k++) {
+        int n = (k + 1) & 3;
+        if (clip) {
+            cline(x, ty, ex[k], ey[k], c1, dots);
+            cline(x, by, ex[k], ey[k], C_PURPLE, dots);
+            cline(ex[k], ey[k], ex[n], ey[n], C_PURPLE, dots);
+        } else {
+            gfx_line(x, ty, ex[k], ey[k], c1);
+            gfx_line(x, by, ex[k], ey[k], C_PURPLE);
+            gfx_line(ex[k], ey[k], ex[n], ey[n], C_PURPLE);
+        }
+    }
+    if (!dots) {                                        // a glint going round it
+        uint8_t a = (uint8_t)(frame * 9);
+        gfx_pixel(x + fx::icos(a) * (r + 3) / 256, y - hgt / 2 + fx::isin(a) * (r + 2) / 512, C_WHITE);
+    }
+}
+
+static void roomCrystal(uint32_t frame, bool xray) {
+    if (S.crystX == 0xFF || S.hasCrystal) return;
+    int X = S.crystX * TILE + 128, Y = S.crystY * TILE + 128;
+    int bob = ((frame >> 3) & 3) == 3 ? 1 : ((frame >> 3) & 3);
+    int x = SX(X, Y), y = SY(X, Y, 11 + bob);
+    if (!xray) gfx_hline(x - zs(2), SY(X, Y) + 1, 2 * zs(2) + 1, C_GRID);   // its shadow
+    crystal(x, y, zs(3), zs(5), frame, xray, true);
+}
+
+// A crystal mark for the HUD and the map: filled (yours), hollow, or flashing.
+static void crystalMark(int x, int y, uint8_t edge, uint8_t fill) {
+    if (fill) {
+        gfx_vline(x, y - 3, 7, fill);
+        gfx_vline(x - 1, y - 2, 5, fill); gfx_vline(x + 1, y - 2, 5, fill);
+    }
+    gfx_line(x, y - 3, x + 2, y, edge); gfx_line(x + 2, y, x, y + 3, edge);
+    gfx_line(x, y + 3, x - 2, y, edge); gfx_line(x - 2, y, x, y - 3, edge);
+}
+
 // Guards the zoomed camera can't see get an arrow on the screen's edge,
 // pointing at them. It flashes while he can see you or is hunting you.
 static void edgeArrows(uint32_t frame) {
@@ -408,12 +459,14 @@ static void room(uint32_t frame) {
         }
         for (int i = 0; i < S.ng; i++)
             if ((S.g[i].x >> 8) + (S.g[i].y >> 8) == s) drawGuard(S.g[i], false);
+        if (S.crystX + S.crystY == s) roomCrystal(frame, false);
         if (pk == s) drawPlayer(false);
     }
 
-    // X-ray: everyone again, dotted.
+    // X-ray: everyone again, dotted. A crystal behind a wall shows as a glint.
     for (int i = 0; i < S.ng; i++) drawGuard(S.g[i], true);
     drawPlayer(true);
+    roomCrystal(frame, true);
 
     cameras(frame);
 
@@ -467,10 +520,17 @@ static void timeText(char *b, uint16_t frames) {
     *q = 0;
 }
 
+static uint32_t hudFrame;
 static void hud() {
     gfx_fillRect(0, 0, 128, 8, C_BG);
     gfx_fillRect(0, 120, 128, 8, C_BG);
     text35(2, 2, ROOMS[S.room].name, C_EDGE);
+    if (roomHasCrystal(S.room)) {           // hollow: still in the room; flashing: carried; filled: yours
+        bool mine = S.crystX == 0xFF;
+        if (S.hasCrystal)  crystalMark(27, 4, (hudFrame & 4) ? C_WHITE : C_PURPLE, C_PURPLE);
+        else if (mine)     crystalMark(27, 4, C_PURPLE, C_PURPLE);
+        else               crystalMark(27, 4, C_GRAY, 0);
+    }
     if (S.level == ALERT) {
         char b[12] = "ALERT ";
         uint16_t t = (S.alertTimer + EGC_FPS - 1) / EGC_FPS;
@@ -557,7 +617,7 @@ static void cameraApply() {
 }
 
 void renderPlay(uint32_t frame) {
-    drawFrame = frame;
+    drawFrame = hudFrame = frame;
     cameraApply();
     gfx_clear(C_BG);
     gfx_setClip(0, 8, 128, 112);        // the HUD's bars are drawn over the rest
@@ -604,7 +664,7 @@ void renderCaught(uint32_t frame) {
     centre(70, "A RETRY  B MAP", C_GRAY);
 }
 
-void renderClear(uint8_t best) {
+void renderClear(uint8_t best, int8_t log) {
     gfx_clear(C_BG);
     centre(6, "MISSION CLEAR", C_PLAYER);
     centre(15, ROOMS[S.room].name, C_EDGE);
@@ -625,8 +685,40 @@ void renderClear(uint8_t best) {
     if (S.silent) { gfx_rect(x, 76, 34, 10, C_EDGE);   text35(x + 4, 79, "SILENT", C_EDGE); x += 38; }
     if (S.rank > best) { gfx_rect(x, 76, 38, 10, C_YELLOW); text35(x + 4, 79, "NEW BEST", C_YELLOW); }
 
-    centre(104, S.room + 1 < ROOM_COUNT ? "A NEXT ROOM" : "A CITY MAP", C_WHITE);
+    if (log >= 0 && log < LOG_COUNT) {
+        crystal(18, 95, 3, 5, hudFrame++, false, false);
+        text35(26, 90, "DATA CRYSTAL SECURED", C_PURPLE);
+    }
+    if (log >= 0) centre(104, "A READ DATA LOG", C_PURPLE);
+    else centre(104, S.room + 1 < MAIN_ROOMS ? "A NEXT ROOM" : "A CITY MAP", C_WHITE);
     centre(114, "B RETRY  START MAP", C_GRAY);
+}
+
+// A data log: a message from the stranger on 915.0, typed out a letter at a
+// time (A skips nothing; it's short). The last one is VR-00's ending.
+void renderLog(uint8_t idx, uint32_t t) {
+    gfx_clear(C_BG);
+    gfx_rect(3, 3, 122, 122, C_PURPLE);
+    bool end = idx >= LOG_COUNT;
+    char b[24];
+    if (end) strcpy(b, "915.0 // THE CORE");
+    else {
+        strcpy(b, "DATA LOG 0/7");
+        b[9] = '1' + idx; b[11] = '0' + LOG_COUNT;
+    }
+    text35(9, 8, b, C_PURPLE);
+    gfx_hline(9, 16, 110, C_GRID);
+    crystal(24, 38, 7, 12, t, false, false);
+    text35(44, 28, "915.0 MHZ", C_GRAY);
+    text35(44, 37, end ? "SIGNAL CLEAR" : "INCOMING", (t & 16) || end ? C_EDGE : C_BG);
+    // Typed out: two letters a frame.
+    static char buf[160];
+    const char *m = LOGS[idx];
+    uint32_t n = t * 2, i = 0;
+    for (; m[i] && i < n && i < sizeof buf - 1; i++) buf[i] = m[i];
+    buf[i] = 0;
+    text35(9, 62, buf, C_WHITE);
+    if (!m[i]) centre(112, end ? "A CITY MAP" : "A CONTINUE", (t & 16) ? C_YELLOW : C_WHITE);
 }
 
 // The city map: the rooms as blocks on an isometric grid, four to a row.
@@ -635,25 +727,49 @@ void renderClear(uint8_t best) {
 void renderSelect(uint8_t sel, const uint8_t *best, uint32_t frame) {
     gfx_clear(C_BG);
     text35(2, 2, "GRID CITY", C_EDGE);
-    int cleared = 0;
-    for (int i = 0; i < ROOM_COUNT; i++) if (best[i]) cleared++;
+    int cleared = 0, held = 0, total = 0;
+    for (int i = 0; i < MAIN_ROOMS; i++) {
+        if (best[i] & 7) cleared++;
+        if (roomHasCrystal(i)) { total++; if (best[i] & 0x80) held++; }
+    }
+    bool secret = held >= total;            // VR-00 rises on the map
     char b[8];
     b[0] = '0' + cleared / 10; b[1] = '0' + cleared % 10; b[2] = '/';
-    b[3] = '0' + ROOM_COUNT / 10; b[4] = '0' + ROOM_COUNT % 10; b[5] = 0;
+    b[3] = '0' + MAIN_ROOMS / 10; b[4] = '0' + MAIN_ROOMS % 10; b[5] = 0;
     text35(126 - text35Width(b), 2, b, C_PLAYER);
+    crystalMark(62, 4, C_PURPLE, held ? C_PURPLE : 0);
+    b[0] = '0' + held; b[1] = '/'; b[2] = '0' + total; b[3] = 0;
+    text35(67, 2, b, C_PURPLE);
 
-    // Back to front: by row + column.
-    const int cols = 4, rows = (ROOM_COUNT + cols - 1) / cols;
+    // Back to front: by row + column. VR-00 sits under the first column.
+    const int cols = 4, rows = (MAIN_ROOMS + cols - 1) / cols + (secret ? 1 : 0);
     for (int s = 0; s <= cols - 1 + rows - 1; s++)
         for (int a = 0; a < cols; a++) {
             int r = s - a, i = r * cols + a;
             if (r < 0 || r >= rows || i >= ROOM_COUNT) continue;
+            if (i > MAIN_ROOMS) continue;
             int cx = 64 + (a - r) * 16 - 8, cy = 26 + (a + r) * 8;
-            bool open = i == 0 || best[i - 1];
-            bool last = i == ROOM_COUNT - 1;
-            int h = last ? 14 : best[i] ? 6 : open ? 3 : 1;
-            uint8_t top = last ? C_GUARD_DK : best[i] ? C_PLAYER_DK : open ? C_TOP : C_BG;
-            uint8_t edge = last ? C_ALERT : best[i] ? C_PLAYER : open ? C_EDGE : C_GRAY;
+            if (i == SECRET_ROOM) {             // the core: a crystal over a dark slab
+                cx = 20; cy = 70;                // in the open, below the first column
+                int h = 2;
+                uint8_t e = (best[i] & 7) ? C_PLAYER : C_PURPLE;
+                gfx_line(cx, cy - 6 - h, cx + 12, cy - h, e); gfx_line(cx + 12, cy - h, cx, cy + 6 - h, e);
+                gfx_line(cx, cy + 6 - h, cx - 12, cy - h, e); gfx_line(cx - 12, cy - h, cx, cy - 6 - h, e);
+                crystal(cx, cy - 14 + ((frame >> 4) & 1), 5, 9, frame, false, false);
+                if (i == sel) {
+                    int my = cy - 30 + ((frame >> 3) & 1);
+                    gfx_line(cx - 2, my, cx + 2, my, C_YELLOW);
+                    gfx_line(cx - 1, my + 1, cx + 1, my + 1, C_YELLOW);
+                    gfx_pixel(cx, my + 2, C_YELLOW);
+                }
+                continue;
+            }
+            bool open = i == 0 || (best[i - 1] & 7);
+            bool last = i == MAIN_ROOMS - 1;
+            bool done = best[i] & 7;
+            int h = last ? 14 : done ? 6 : open ? 3 : 1;
+            uint8_t top = last ? C_GUARD_DK : done ? C_PLAYER_DK : open ? C_TOP : C_BG;
+            uint8_t edge = last ? C_ALERT : done ? C_PLAYER : open ? C_EDGE : C_GRAY;
             int16_t t[8] = { (int16_t)(cx * 16), (int16_t)((cy - 6 - h) * 16), (int16_t)((cx + 12) * 16), (int16_t)((cy - h) * 16),
                              (int16_t)(cx * 16), (int16_t)((cy + 6 - h) * 16), (int16_t)((cx - 12) * 16), (int16_t)((cy - h) * 16) };
             int16_t l[8] = { (int16_t)((cx - 12) * 16), (int16_t)((cy - h) * 16), (int16_t)(cx * 16), (int16_t)((cy + 6 - h) * 16),
@@ -672,6 +788,10 @@ void renderSelect(uint8_t sel, const uint8_t *best, uint32_t frame) {
             gfx_line(cx, cy + 6 - h, cx, cy + 6, edge);
             gfx_line(cx - 12, cy, cx, cy + 6, edge);
             gfx_line(cx, cy + 6, cx + 12, cy, edge);
+            if (roomHasCrystal(i) && open) {   // its crystal: filled once yours
+                bool mine = best[i] & 0x80;
+                crystalMark(cx, cy - h, mine ? C_WHITE : C_PURPLE, mine ? C_PURPLE : 0);
+            }
             if (i == sel && (frame & 8)) {
                 gfx_line(cx, cy - 7 - h, cx + 13, cy - h, C_YELLOW);
                 gfx_line(cx + 13, cy - h, cx, cy + 7 - h, C_YELLOW);
@@ -689,14 +809,22 @@ void renderSelect(uint8_t sel, const uint8_t *best, uint32_t frame) {
     // About the room under the cursor.
     gfx_hline(4, 84, 120, C_GRID);
     const RoomDef &r = ROOMS[sel];
-    bool open = sel == 0 || best[sel - 1];
-    text35x2(6, 89, r.name, open ? C_YELLOW : C_GRAY);
+    bool open = sel == SECRET_ROOM || sel == 0 || (best[sel - 1] & 7);
+    text35x2(6, 89, r.name, open ? (sel == SECRET_ROOM ? C_PURPLE : C_YELLOW) : C_GRAY);
     if (!open) text35(6, 103, "LOCKED", C_GRAY);
     else {
         text35(6, 103, "BEST", C_GRAY);
-        text35(26, 103, rankName(best[sel]), best[sel] ? C_YELLOW : C_GRAY);
+        text35(26, 103, rankName(best[sel] & 7), (best[sel] & 7) ? C_YELLOW : C_GRAY);
     }
-    if (r.item) {                                         // the item it hands out
+    if (sel == SECRET_ROOM) {
+        text35(76, 90, "THE CORE", C_PURPLE);
+        text35(76, 99, "915.0", C_GRAY);
+    } else if (roomHasCrystal(sel) && open && !(r.item && !(best[sel] & 7))) {
+        bool mine = best[sel] & 0x80;
+        crystalMark(80, 93, mine ? C_WHITE : C_PURPLE, mine ? C_PURPLE : 0);
+        text35(86, 90, "CRYSTAL", C_PURPLE);
+        text35(76, 99, mine ? "SECURED" : "NOT FOUND", mine ? C_PLAYER : C_GRAY);
+    } else if (r.item) {                                         // the item it hands out
         sprite(ICONS[r.item], 82 + 4, 95, false, REMAP_ICON, false);
         text35(94, 90, "NEW", C_PLAYER);
         text35(76, 99, itemName(r.item), C_WHITE);

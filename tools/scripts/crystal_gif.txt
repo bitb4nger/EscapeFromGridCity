@@ -1,0 +1,21 @@
+# The README's crystal GIF: grab VR-03's crystal, get out, read the log.
+tap A
+wait 2
+say R 2
+say U 0 7 1 192
+say U 1 7 7 0
+say W 4 4
+wait 6
+rec start 2
+wait 10
+hold DOWN+LEFT
+wait 14
+release
+wait 24
+say W 6 2
+wait 10
+say W 7 7
+wait 40
+tap A
+wait 130
+rec stop crystal
