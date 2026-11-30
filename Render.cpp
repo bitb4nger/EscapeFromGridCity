@@ -192,8 +192,11 @@ static void ghostBlock(int tx, int ty) {
     dedge(X1, Y0, top, X1, Y1, top);
     dedge(X1, Y1, top, X0, Y1, top);
     dedge(X0, Y1, top, X0, Y0, top);
-    dedge(X0, Y1, 0, X1, Y1, 0);
-    dedge(X1, Y1, 0, X1, Y0, 0);
+    // Its footprint on the floor is solid, so you can see where it stands.
+    edge(X0, Y0, 0, X1, Y0, 0);
+    edge(X1, Y0, 0, X1, Y1, 0);
+    edge(X1, Y1, 0, X0, Y1, 0);
+    edge(X0, Y1, 0, X0, Y0, 0);
     dedge(X0, Y1, 0, X0, Y1, top);
     dedge(X1, Y1, 0, X1, Y1, top);
     dedge(X1, Y0, 0, X1, Y0, top);
@@ -236,12 +239,19 @@ static void exitPad(uint32_t frame) {
     }
 }
 
-static void keycard(uint32_t frame) {
+// Drawn in depth order with the walls; xray: its outline, dotted, on top of
+// everything, for when a wall in front hides it.
+static void keycard(uint32_t frame, bool xray) {
     if (S.hasCard) return;
     int X = S.cardX * TILE + 128, Y = S.cardY * TILE + 128;
     int z = 4 + (fx::isin((int)frame * 8) * 2 / 256);
     int x = SX(X, Y), y = SY(X, Y, z);
     int k = zs(3);
+    if (xray) {
+        cline(x, y - k, x + k, y, C_YELLOW, true); cline(x + k, y, x, y + k, C_YELLOW, true);
+        cline(x, y + k, x - k, y, C_YELLOW, true); cline(x - k, y, x, y - k, C_YELLOW, true);
+        return;
+    }
     gfx_hline(x - k / 3, SY(X, Y) + 1, 2 * (k / 3) + 1, C_GRID);   // its shadow
     int16_t p[8] = { (int16_t)(x * 16), (int16_t)((y - k) * 16), (int16_t)((x + k) * 16), (int16_t)(y * 16),
                      (int16_t)(x * 16), (int16_t)((y + k) * 16), (int16_t)((x - k) * 16), (int16_t)(y * 16) };
@@ -439,7 +449,6 @@ static void edgeArrows(uint32_t frame) {
 static void room(uint32_t frame) {
     grid();
     exitPad(frame);
-    keycard(frame);
     lasers(frame);
     cones();
     if (S.decoyTimer) {
@@ -459,6 +468,7 @@ static void room(uint32_t frame) {
         }
         for (int i = 0; i < S.ng; i++)
             if ((S.g[i].x >> 8) + (S.g[i].y >> 8) == s) drawGuard(S.g[i], false);
+        if (S.cardX + S.cardY == s) keycard(frame, false);
         if (S.crystX + S.crystY == s) roomCrystal(frame, false);
         if (pk == s) drawPlayer(false);
     }
@@ -466,6 +476,7 @@ static void room(uint32_t frame) {
     // X-ray: everyone again, dotted. A crystal behind a wall shows as a glint.
     for (int i = 0; i < S.ng; i++) drawGuard(S.g[i], true);
     drawPlayer(true);
+    keycard(frame, true);
     roomCrystal(frame, true);
 
     cameras(frame);

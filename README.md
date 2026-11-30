@@ -6,7 +6,7 @@ reach the exit pad, and don't get seen.
 
 ![gameplay](docs/gameplay.gif)
 
-Version 0.41 has twelve rooms (VR-01 to VR-12) on a city map, five items,
+Version 0.42 has twelve rooms (VR-01 to VR-12) on a city map, five items,
 security cameras, and bodies you can drag out of sight. The camera is
 zoomed to 2x and follows you; walls between you and the camera turn into
 dotted wireframes; an alert pulls the camera back to show the whole room.
@@ -41,7 +41,8 @@ real CHGame yet.
   Walking into one sets off an alert.
 - **Takedown:** press B within reach of a guard's back. KO'd guards stay down.
 - **X-ray:** a wall between you and the camera is drawn as a dotted
-  wireframe, so you can always see yourself. Guards behind a wall are drawn
+  wireframe with a solid footprint on the floor, so you can always see
+  yourself and where the wall stands. Guards behind a wall are drawn
   as dotted outlines.
 - **Characters** come in two sizes. At 2x they are 10×22 pixel sprites with
   a walk, a crouch and a crouch-walk, plus poses for the knife swing,
@@ -112,7 +113,7 @@ refills at the start of every room.
 | Hands | from the start | Takedown from behind a guard who isn't chasing you. Next to a knocked-out guard, B picks him up to drag him; B again drops him. Dragging is slow. |
 | Knife | VR-03 | KOs a guard in front of you from any side, even one chasing you, but you have to be close |
 | Pistol (3 tranquilizer darts) | VR-04 | Hold B to aim: a laser sight comes up and swings toward whatever direction you hold on the D-pad, and brackets lock onto a guard in its path. Release B to fire. It's suppressed, but guards nearby still hear it. |
-| Box | VR-05 | Get in or out. Standing still in it, you're invisible. Moving in it is slow, and a guard who sees a box moving comes over to look. It fits under lasers. |
+| Box | VR-05 | Get in or out. Standing still in it, you're invisible. Moving in it is slow, and a guard who sees a box moving comes over to look. A guard who walks into the box finds you in it. It fits under lasers. |
 | Decoy (2) | VR-06 | Throws a beeper up to a tile and a half ahead. For 8 s it pulls in any patrolling guard within 3.5 tiles. The first guard to reach it breaks it. |
 
 KO'd guards don't stay hidden: a patrolling guard who sees a body walks

@@ -307,6 +307,12 @@ static void guardThink(Guard &g) {
         if (S.p.moving) investigate(g, S.p.x, S.p.y);
         g.sees = false;
     }
+    // A guard who walks into the box finds you in it.
+    if (S.inBox && dist2(S.p.x - g.x, S.p.y - g.y) < (int32_t)CATCH * CATCH) {
+        S.screen = CAUGHT;
+        S.snd |= SND_CAUGHT;
+        return;
+    }
     if (g.sees) raiseAlert();
 
     // Heard something?
