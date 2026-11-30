@@ -86,7 +86,9 @@ static bool dirty;
 // ---------------------------------------------------------------------------
 
 static uint8_t lastLevel;
+static uint8_t district;          // the map being shown (DISTRICTS), and its colours
 static uint8_t prevBest;          // the room's best before this clear, for the results screen
+static bool    crystalNew;        // this clear brought a crystal out
 static int8_t  logIdx = -1;       // the data log this clear unlocked (LOG_COUNT: the ending), or -1
 static bool    logShow;           // the results screen has moved on to it
 static uint32_t logStart;         // the frame it opened, for the typing
@@ -107,27 +109,42 @@ static bool secretOpen() { return crystalsHeld() >= crystalsTotal(); }
 static void toTitle() {
     S.screen = TITLE;
     loadMap(TITLE_MAP);
+    district = 0; districtPalette(0); lastLevel = 0xFF;
     chgame.clearButtonState();
 }
 
 static uint8_t mapSel;
 
 // The city map, with the cursor on the first room you haven't cleared.
+// The map shows one district at a time. Null Harbor opens once VR-00 is clear.
+static bool harbourOpen() { return rankOf(SECRET_ROOM) != 0; }
+
+static void showDistrict(uint8_t d) {
+    district = d;
+    const District &D = DISTRICTS[d];
+    mapSel = D.first;
+    while (mapSel + 1 < D.first + D.count && rankOf(mapSel)) mapSel++;
+    districtPalette(d);
+    lastLevel = 0xFF;
+}
+
 static void toMap() {
     S.screen = SELECT;
-    mapSel = 0;
-    while (mapSel + 1 < MAIN_ROOMS && rankOf(mapSel)) mapSel++;
+    // From VR-00 (cleared), on to the harbour; otherwise the room's own map.
+    showDistrict(S.room == SECRET_ROOM && harbourOpen() ? 1 : districtOf(S.room));
     chgame.clearButtonState();
 }
 
 static bool roomOpen(uint8_t i) {
     if (i == SECRET_ROOM) return secretOpen();
+    if (i == DISTRICTS[1].first) return harbourOpen();
     return i == 0 || rankOf(i - 1);
 }
 
 static void startRoom(uint8_t r) {
     S.screen = PLAY;
     loadRoom(r);
+    if (district != districtOf(r)) { district = districtOf(r); districtPalette(district); }
     if (saved.best[r] & CRYSTAL_BIT) S.crystX = 0xFF;     // already yours
     if (secretOpen()) S.items |= 1 << IT_CAMO;            // every crystal: the camo
     cameraReset();
@@ -141,7 +158,7 @@ static void startRoom(uint8_t r) {
 static void alertColours(uint8_t level) {
     if (level == lastLevel) return;
     lastLevel = level;
-    pal::setFx(C_GRID, level == ALERT ? 0x512 : PALETTE[C_GRID]);
+    pal::setFx(C_GRID, level == ALERT ? 0x512 : districtGrid(district));
     pal::setFx(C_BG,   level == ALERT ? 0x100 : PALETTE[C_BG]);
 }
 
@@ -245,9 +262,11 @@ void loop() {
         // Left and right step through the rooms, up and down a row of four.
         int step = (hit & RIGHT_BUTTON) ? 1 : (hit & LEFT_BUTTON) ? -1 :
                    (hit & DOWN_BUTTON) ? 4 : (hit & UP_BUTTON) ? -4 : 0;
-        int n = mapSel + step;
-        bool ok = n >= 0 && (n < MAIN_ROOMS || (n == SECRET_ROOM && secretOpen()));
-        if (step && ok) { mapSel = (uint8_t)n; audio::sfx(FX_MENU); }
+        const District &D = DISTRICTS[district];
+        int n = mapSel - D.first + step;
+        bool ok = n >= 0 && (n < D.count || (district == 0 && D.first + n == SECRET_ROOM && secretOpen()));
+        if (step && ok) { mapSel = (uint8_t)(D.first + n); audio::sfx(FX_MENU); }
+        if ((hit & SELECT_BUTTON) && harbourOpen()) { showDistrict(district ^ 1); audio::sfx(FX_MENU); }
         if (hit & A_BUTTON) {
             if (roomOpen(mapSel)) { audio::sfx(FX_SELECT); startRoom(mapSel); }
             else audio::sfx(FX_LOCKED);
@@ -274,9 +293,11 @@ void loop() {
             prevBest = rankOf(S.room);
             if (S.rank > prevBest) { saved.best[S.room] = (saved.best[S.room] & CRYSTAL_BIT) | S.rank; dirty = true; }
             logIdx = -1; logShow = false;
+            crystalNew = false;
             if (S.hasCrystal && !(saved.best[S.room] & CRYSTAL_BIT)) {
                 saved.best[S.room] |= CRYSTAL_BIT; dirty = true;
-                logIdx = (int8_t)(crystalsHeld() - 1);
+                crystalNew = true;
+                if (S.room < MAIN_ROOMS) logIdx = (int8_t)(crystalsHeld() - 1);
             }
             if (S.room == SECRET_ROOM) logIdx = LOG_COUNT;
         }
@@ -310,8 +331,9 @@ void loop() {
         if (logIdx >= 0 && !logShow) {
             if (hit & A_BUTTON) { logShow = true; logStart = f; audio::sfx(FX_SELECT); break; }
         } else if (hit & A_BUTTON) {
-            // Back to the map after the last room, VR-00, or the log that opens it.
-            bool map = S.room + 1 >= MAIN_ROOMS || logIdx == LOG_COUNT - 1;
+            // Back to the map after a district's last room, VR-00, or the log that opens it.
+            const District &D = DISTRICTS[districtOf(S.room)];
+            bool map = S.room + 1 >= D.first + D.count || logIdx == LOG_COUNT - 1;
             if (map) toMap(); else startRoom(S.room + 1);
             break;
         }
@@ -329,14 +351,14 @@ void loop() {
     pal::commit();
     switch (S.screen) {
     case TITLE:  renderTitle(f); break;
-    case SELECT: renderSelect(mapSel, saved.best, f); break;
+    case SELECT: renderSelect(mapSel, saved.best, f, district, harbourOpen()); break;
     case PLAY:   renderPlay(f); break;
     case PAUSE:  renderPlay(f); renderPause(); break;
     case ITEMS:  renderPlay(f); renderItems(); break;
     case CAUGHT: renderCaught(f); break;
     case CLEAR:
         if (logShow) renderLog((uint8_t)logIdx, f - logStart);
-        else renderClear(prevBest, logIdx);
+        else renderClear(prevBest, logIdx, crystalNew);
         break;
     }
     dbg::markRenderEnd();

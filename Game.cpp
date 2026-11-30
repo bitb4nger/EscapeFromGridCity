@@ -82,13 +82,14 @@ static bool clear(int x0, int y0, int x1, int y1) {
     return true;
 }
 
-void cone(int x, int y, uint8_t face, int fov, int range, Cone &c) {
+// walls: false for a drone, which sees over them.
+void cone(int x, int y, uint8_t face, int fov, int range, Cone &c, bool walls) {
     for (int i = 0; i < RAYS; i++) {
         uint8_t a = (uint8_t)(face - fov + (2 * fov * i) / (RAYS - 1));
         int cx = fx::icos(a), sy = fx::isin(a);     // -256..256
         int d = 32;
         for (; d < range; d += 32)
-            if (solidAt(x + cx * d / 256, y + sy * d / 256)) break;
+            if (walls && solidAt(x + cx * d / 256, y + sy * d / 256)) break;
         c.x[i] = x + cx * d / 256;
         c.y[i] = y + sy * d / 256;
     }
@@ -131,7 +132,16 @@ static void route(int x, int y, int tx, int ty, int &nx, int &ny) {
 
 // Walk toward (tx, ty) at a speed; true when there.
 static bool walkTo(Guard &g, int tx, int ty, int spd) {
-    int nx, ny;
+    if (g.type == GT_DOG) spd = spd * 3 / 2;           // dogs run
+    else if (g.type == GT_HEAVY) spd = spd * 3 / 4;    // armour is heavy
+    int nx = tx, ny = ty;
+    if (g.type == GT_DRONE) {                          // flies straight, over everything
+        int dx = tx - g.x, dy = ty - g.y, d = isqrt(dist2(dx, dy));
+        if (d <= spd) { g.x = tx; g.y = ty; return true; }
+        g.face = iatan2(dy, dx);
+        g.x += dx * spd / d; g.y += dy * spd / d;
+        return false;
+    }
     route(g.x, g.y, tx, ty, nx, ny);
     int dx = nx - g.x, dy = ny - g.y;
     int d = isqrt(dist2(dx, dy));
@@ -181,11 +191,14 @@ void loadRoom(uint8_t idx) {
         g.def = i;
         g.x = r.guards[i].wx[0] * TILE + 128;
         g.y = r.guards[i].wy[0] * TILE + 128;
-        g.wp = 1 % r.guards[i].n;
+        uint8_t n = wpN(r.guards[i]);
+        g.wp = 1 % n;
         g.st = PATROL;
         g.wake = 0xFF;
+        g.type = r.guards[i].n >> 4;
+        g.hp = g.type == GT_HEAVY ? 2 : 1;
         setWaypoint(g);
-        g.face = r.guards[i].n == 1 ? r.guards[i].face : iatan2(g.ty - g.y, g.tx - g.x);
+        g.face = n == 1 ? r.guards[i].face : iatan2(g.ty - g.y, g.tx - g.x);
     }
     S.nl = r.nLasers;
     for (int i = 0; i < S.nl; i++) {
@@ -233,6 +246,7 @@ static void raiseAlert() {
         Guard &g = S.g[i];
         if (g.st == KO) continue;
         if (g.st != CHASE) { g.mark = 20; g.timer = 12; }   // a moment to react: "!"
+        if (g.type == GT_DRONE || g.type == GT_SNIPER) continue;   // they hold their posts and watch
         g.st = CHASE;
     }
 }
@@ -289,6 +303,11 @@ static void movePlayer(uint8_t held) {
 }
 
 static void investigate(Guard &g, int x, int y) {
+    if (g.type == GT_SNIPER) {                  // he keeps his post and aims there
+        if (!g.mark) { g.mark = 20; S.snd |= SND_HUH; }
+        g.base = iatan2(y - g.y, x - g.x);
+        return;
+    }
     if (g.st != INVESTIGATE) { g.mark = 20; S.snd |= SND_HUH; }
     g.st = INVESTIGATE;
     g.tx = x; g.ty = y;
@@ -296,10 +315,13 @@ static void investigate(Guard &g, int x, int y) {
 }
 
 static bool inView(const Guard &g, int x, int y) {
+    int range, fov;
+    guardSight(g.type, range, fov);
+    if (g.type == GT_DRONE && S.chaffTimer) return false;  // chaff blinds drones too
     int dx = x - g.x, dy = y - g.y;
-    if (dist2(dx, dy) > (int32_t)VIEW * VIEW) return false;
-    if (angleDiff(iatan2(dy, dx), g.face) > FOV) return false;
-    return clear(g.x, g.y, x, y);
+    if (dist2(dx, dy) > (int32_t)range * range) return false;
+    if (angleDiff(iatan2(dy, dx), g.face) > fov) return false;
+    return g.type == GT_DRONE || clear(g.x, g.y, x, y);   // a drone sees over walls
 }
 
 static bool claimed(int body) {
@@ -311,13 +333,15 @@ static void guardThink(Guard &g) {
     if (g.mark) g.mark--;
     if (g.st == KO) { g.sees = false; return; }
     g.sees = seesPlayer(g);
-    if (g.sees && S.inBox && g.st != CHASE) {
+    // A dog smells you close by: box, camo, behind him or not.
+    if (g.type == GT_DOG && dist2(S.p.x - g.x, S.p.y - g.y) < 320 * 320) g.sees = true;
+    if (g.sees && S.inBox && g.st != CHASE && g.type != GT_DOG) {
         // A box: invisible while it keeps still; a box on the move is odd.
         if (S.p.moving) investigate(g, S.p.x, S.p.y);
         g.sees = false;
     }
     // A guard who walks into the box finds you in it.
-    if (S.inBox && dist2(S.p.x - g.x, S.p.y - g.y) < (int32_t)CATCH * CATCH) {
+    if (S.inBox && g.type != GT_DRONE && dist2(S.p.x - g.x, S.p.y - g.y) < (int32_t)CATCH * CATCH) {
         S.screen = CAUGHT;
         S.snd |= SND_CAUGHT;
         return;
@@ -325,8 +349,9 @@ static void guardThink(Guard &g) {
     if (g.sees) raiseAlert();
 
     // Heard something?
-    if (g.st != CHASE && S.p.noise &&
-        dist2(S.p.x - g.x, S.p.y - g.y) < (int32_t)S.p.noise * S.p.noise)
+    int ear = g.type == GT_DOG ? S.p.noise * 3 / 2 : S.p.noise;
+    if (g.st != CHASE && ear && g.type != GT_DRONE &&
+        dist2(S.p.x - g.x, S.p.y - g.y) < (int32_t)ear * ear)
         investigate(g, S.p.x, S.p.y);
 
     if (g.st == PATROL || g.st == LOOK) {
@@ -349,15 +374,15 @@ static void guardThink(Guard &g) {
     case PATROL:
         if (walkTo(g, g.tx, g.ty, PATROL_SPD)) {
             const GuardDef &d = ROOMS[S.room].guards[g.def];
-            g.st = LOOK; g.timer = d.n == 1 ? 120 : 50;
-            g.base = d.n == 1 ? d.face : g.face;
+            g.st = LOOK; g.timer = wpN(d) == 1 ? 120 : 50;
+            g.base = wpN(d) == 1 ? d.face : g.face;
         }
         break;
     case LOOK:
         g.face = (uint8_t)(g.base + fx::isin(g.timer * 5) * 48 / 256);
         if (--g.timer == 0) {
             const GuardDef &d = ROOMS[S.room].guards[g.def];
-            g.wp = (g.wp + 1) % d.n;
+            g.wp = (g.wp + 1) % wpN(d);
             setWaypoint(g);
             g.st = PATROL;
         }
@@ -411,7 +436,9 @@ static bool takedown() {
         if (g.st == KO || g.st == CHASE) continue;
         int dx = S.p.x - g.x, dy = S.p.y - g.y;
         if (dist2(dx, dy) > (int32_t)GRAB * GRAB) continue;
+        if (g.type == GT_DRONE) continue;                      // out of reach
         if (angleDiff(iatan2(dy, dx), g.face) < 72) continue;  // it can see you coming
+        if (g.type == GT_HEAVY) { g.face = g.base = iatan2(dy, dx); say("ARMORED"); raiseAlert(); return true; }
         knockOut(g);
         say("TAKEDOWN");
         return true;
@@ -454,6 +481,8 @@ static void knife() {
         int dx = g.x - S.p.x, dy = g.y - S.p.y;
         if (dist2(dx, dy) > (int32_t)KNIFE_REACH * KNIFE_REACH) continue;
         if (angleDiff(iatan2(dy, dx), S.p.face) > 48) continue;
+        if (g.type == GT_DRONE) continue;                      // out of reach
+        if (g.type == GT_HEAVY) { g.face = g.base = iatan2(-dy, -dx); say("ARMORED"); raiseAlert(); return; }
         knockOut(g);
         say("KNIFE");
         return;
@@ -485,7 +514,11 @@ static void fire() {
     S.ammo[IT_PISTOL]--;
     S.shotX = ex; S.shotY = ey; S.shotTimer = 4;
     S.snd |= SND_SHOT;
-    if (hit >= 0) { knockOut(S.g[hit]); say("TRANQ HIT"); }
+    if (hit >= 0) {
+        Guard &g = S.g[hit];
+        if (--g.hp) { say("ARMOR HIT"); investigate(g, S.p.x, S.p.y); }   // a heavy takes two
+        else { knockOut(g); say(g.type == GT_DRONE ? "DRONE DOWN" : "TRANQ HIT"); }
+    }
     S.p.noise = 200;
 }
 

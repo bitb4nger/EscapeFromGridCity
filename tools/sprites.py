@@ -334,6 +334,26 @@ offfhfffo
 offfhfffo
 ooooooooo
 """
+S["DRONE"] = """
+oo....oo
+.o.oo.o.
+..ofho..
+...oo...
+"""
+S["DOG"] = """
+.....oo.
+o...ofho
+.ooooooo
+.offffo.
+.o.o.o.o
+"""
+S["DOG_W"] = """
+.....oo.
+o...ofho
+.ooooooo
+.offffo.
+o.o..o.o
+"""
 S["I_CHAFF"] = """
 ...h.h...
 ..h.o.h..
@@ -435,6 +455,13 @@ BIG = {
     "G_BACK_W1":   (_GHB + _GTB + _GLA, 5, True),
     "G_BACK_W2":   (_GHB + _GTB + _GLB, 5, True),
     "G_KO":        (_GKO, 11, False),
+    # Null Harbor: a drone (rotors, a body, a red eye) and a dog, side on.
+    "DRONE":       (["oooo....oooo", "..o......o..", "..oooooooo..", "...ommmmo...",
+                     "..omvvvvmo..", "...ommmmo...", "....o..o...."], 6, False),
+    "DOG":         (["...........oo.", "..........omvo", "o.........ommm", ".ooooooooommo.",
+                     ".ommmmmmmmmo..", ".omdmmmmmdmo..", "..oo.oo.oo.oo.", "..o..o..o..o.."], 7, False),
+    "DOG_W":       (["...........oo.", "..........omvo", "o.........ommm", ".ooooooooommo.",
+                     ".ommmmmmmmmo..", ".omdmmmmmdmo..", "..o.oo..o.oo..", ".o...o.o...o.."], 7, False),
 }
 
 
@@ -452,7 +479,7 @@ def big_rows(name):
 ORDER = ["P_FRONT", "P_FRONT_W1", "P_FRONT_W2", "P_BACK", "P_BACK_W1", "P_BACK_W2",
          "P_CROUCH", "P_CROUCH_B",
          "G_FRONT", "G_FRONT_W1", "G_FRONT_W2", "G_BACK", "G_BACK_W1", "G_BACK_W2", "G_KO",
-         "BOX", "DECOY", "I_HANDS", "I_KNIFE", "I_PISTOL", "I_BOX", "I_DECOY", "I_CHAFF", "I_CAMO"]
+         "BOX", "DECOY", "I_HANDS", "I_KNIFE", "I_PISTOL", "I_BOX", "I_DECOY", "I_CHAFF", "I_CAMO", "DRONE", "DOG", "DOG_W"]
 ROLE = {".": 0, "o": 1, "f": 2, "h": 3, "a": 4,
         "m": 2, "v": 3, "b": 4, "d": 5, "k": 6, "w": 7, "r": 8, "g": 9, "G": 10}
 
@@ -531,7 +558,7 @@ def main():
     x = 0
     for n in names:
         r = big_rows(n)
-        p = bp[n[0]]
+        p = bp.get(n[0], bp["G"])
         top = 23 - len(r)
         for yy, line in enumerate(r):
             for xx, c in enumerate(line):

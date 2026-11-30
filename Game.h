@@ -41,6 +41,16 @@ struct Player {
     uint8_t step;                   // walk cycle
 };
 
+// What kind of enemy (RoomDef's GuardDef.n, top four bits).
+enum GuardType : uint8_t { GT_GUARD, GT_DRONE, GT_DOG, GT_HEAVY, GT_SNIPER };
+
+// How far and how wide each kind sees (world units; half the cone in 1/256 turns).
+inline void guardSight(uint8_t type, int &range, int &fov) {
+    static const int16_t R[5] = { VIEW, 640, 704, VIEW, 1792 };
+    static const uint8_t F[5] = { FOV, 64, FOV, FOV, 8 };
+    range = R[type]; fov = F[type];
+}
+
 struct Guard {
     int16_t x, y;
     int16_t tx, ty;                 // where it is going
@@ -50,6 +60,7 @@ struct Guard {
     uint8_t mark;                   // frames to show "!" or "?"
     bool    sees;
     uint8_t wake;                   // the KO'd guard it is going to wake, or 0xFF
+    uint8_t type, hp;               // GuardType; darts left to take (a heavy takes two)
 };
 
 struct Cone { int16_t x[RAYS], y[RAYS]; };   // ray ends, world units
@@ -106,7 +117,7 @@ void tick(uint8_t held, uint8_t pressed, uint8_t released);   // one PLAY frame
 // Where the pistol's laser ends: the first wall or guard (hit: its index, or -1).
 void aimRay(int &ex, int &ey, int &hit);
 const char *itemName(uint8_t it);
-void cone(int x, int y, uint8_t face, int fov, int range, Cone &c);
+void cone(int x, int y, uint8_t face, int fov, int range, Cone &c, bool walls = true);
 uint8_t iatan2(int dy, int dx);
 bool solidTile(int tx, int ty);
 const char *rankName(uint8_t r);

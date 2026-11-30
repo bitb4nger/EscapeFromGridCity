@@ -21,6 +21,13 @@ const uint16_t PALETTE[16] = {
     0xF35, 0x613, 0xFC3, 0xC6F, 0xEEF, 0x556, 0xF23, 0x3B5,
 };
 
+// Null Harbor's wireframe is amber: grid, edges, tops, left and right faces.
+static const uint16_t HARBOUR[5] = { 0x320, 0xFA3, 0x431, 0x320, 0x210 };
+void districtPalette(uint8_t d) {
+    for (int k = 0; k < 5; k++) pal::setFx(C_GRID + k, d ? HARBOUR[k] : PALETTE[C_GRID + k]);
+}
+uint16_t districtGrid(uint8_t d) { return d ? HARBOUR[0] : PALETTE[C_GRID]; }
+
 static const int LEVEL = 8;         // px per height level (at 1x)
 static int OX16 = 64 * 16;          // the floor's back corner on screen, in 1/16 px
 static int OY16 = 36 * 16;
@@ -291,9 +298,16 @@ static void cones() {
     for (int i = 0; i < S.ng; i++) {
         const Guard &g = S.g[i];
         if (g.st == KO) continue;
+        if (g.type == GT_DRONE && S.chaffTimer) continue;   // jammed
+        int range, fov;
+        guardSight(g.type, range, fov);
         Cone c;
-        cone(g.x, g.y, g.face, FOV, VIEW, c);
-        fan(g.x, g.y, c, g.st == CHASE ? C_ALERT : C_YELLOW);
+        cone(g.x, g.y, g.face, fov, range, c, g.type != GT_DRONE);
+        fan(g.x, g.y, c, g.st == CHASE || g.sees ? C_ALERT : C_YELLOW);
+        if (g.type == GT_SNIPER) {               // his laser sight: a red dot where the middle ray ends
+            int m = RAYS / 2;
+            gfx_fillRect(SX(c.x[m], c.y[m]) - 1, SY(c.x[m], c.y[m]) - 1, 2, 2, C_ALERT);
+        }
     }
     for (int i = 0; i < S.nc && !S.chaffTimer; i++) {      // chaff: no camera sees anything
         Cone c;
@@ -318,6 +332,17 @@ static void cameras(uint32_t frame) {
             gfx_pixel(x - r + (h & 3), y - r + ((h >> 2) & 1), C_WHITE);
             gfx_pixel(x + r - ((h >> 4) & 3), y + ((h >> 6) & 1) - 1, C_GRAY);
         } else gfx_pixel(lx, ly, S.camSees[i] && (frame & 4) ? C_ALERT : C_WHITE);
+    }
+}
+
+// Null Harbor: rain, falling in wireframe.
+static void rain(uint32_t frame) {
+    if (S.room < DISTRICTS[1].first) return;
+    for (int i = 0; i < 18; i++) {
+        uint32_t h = (uint32_t)(i + 7) * 2246822519u;
+        int x = (int)(h % 140) - 6, y = 8 + (int)(((h >> 9) % 112 + frame * 4) % 112);
+        x -= (int)((frame * 2 + (h >> 20)) % 8);
+        cline(x, y, x - 2, y + 4, C_GRAY);
     }
 }
 
@@ -363,25 +388,50 @@ static void drawPlayer(bool xray) {
     sprite(spr, x, y, flip, REMAP_P, xray);
 }
 
+// Null Harbor's kinds: heavies in white armour, snipers with a purple
+// stripe and a red scope; anything knocked down goes grey.
+static const uint8_t REMAP_H[5] = { 0, C_WHITE, C_GRAY, C_ALERT, C_GUARD };
+static const uint8_t REMAP_S[5] = { 0, C_GUARD, C_GUARD_DK, C_ALERT, C_PURPLE };
+static const uint8_t REMAP2_H[11] = { 0, C_WHITE, C_GRAY, C_ALERT, C_GUARD, C_RIGHT, C_RIGHT, C_WHITE, C_ALERT, 0, 0 };
+static const uint8_t REMAP2_S[11] = { 0, C_GUARD, C_GUARD_DK, C_ALERT, C_PURPLE, C_RIGHT, C_RIGHT, C_WHITE, C_ALERT, 0, 0 };
+static const uint8_t REMAP_WRECK[11] = { 0, C_GRAY, C_RIGHT, C_GRAY, C_GRAY, C_RIGHT, C_RIGHT, C_GRAY, C_GRAY, 0, 0 };
+
 static void drawGuard(const Guard &g, bool xray) {
     int x = SX(g.x, g.y), y = SY(g.x, g.y);
-    if (g.st == KO) {
-        if (big()) sprite(SPR2_G_KO, x, y, false, REMAP2_G, xray);
-        else       sprite(SPR_G_KO, x, y, false, REMAP_G, xray);
-        return;
-    }
+    bool ko = g.st == KO;
     bool front, flip;
     view(g.face, front, flip);
+    if (g.type == GT_DRONE) {                   // hovering, its shadow on the floor; down, a wreck
+        const uint8_t *spr = big() ? SPR2_DRONE : SPR_DRONE;
+        if (ko) { sprite(spr, x, y, false, REMAP_WRECK, xray); return; }
+        if (!xray) gfx_hline(x - zs(2), y + 1, 2 * zs(2) + 1, C_GRID);
+        sprite(spr, x, y - zs(13) - (((g.x + g.y) >> 6) & 1), false, big() ? REMAP2_G : REMAP_G, xray);
+        return;
+    }
+    if (g.type == GT_DOG) {                     // side on, facing the way it runs
+        bool step = (g.st != KO && g.st != LOOK) && (((g.x + g.y) >> 5) & 1);
+        const uint8_t *spr = big() ? (step ? SPR2_DOG_W : SPR2_DOG) : (step ? SPR_DOG_W : SPR_DOG);
+        if (!xray && !ko) gfx_hline(x - zs(4), y + 1, 2 * zs(4) + 1, C_GRID);
+        sprite(spr, x, y, flip, ko ? REMAP_WRECK : big() ? REMAP2_G : REMAP_G, xray);
+        return;
+    }
+    const uint8_t *r1 = g.type == GT_HEAVY ? REMAP_H : g.type == GT_SNIPER ? REMAP_S : REMAP_G;
+    const uint8_t *r2 = g.type == GT_HEAVY ? REMAP2_H : g.type == GT_SNIPER ? REMAP2_S : REMAP2_G;
+    if (ko) {
+        if (big()) sprite(SPR2_G_KO, x, y, false, r2, xray);
+        else       sprite(SPR_G_KO, x, y, false, r1, xray);
+        return;
+    }
     if (!xray) gfx_hline(x - zs(3), y + 1, 2 * zs(3) + 1, C_GRID);
     bool walking = g.st == PATROL || g.st == INVESTIGATE || (g.st == CHASE && !g.timer);
     int cycle = walking ? ((g.x + g.y) >> 5) & 3 : 0;
     if (big()) {
         // Standing at a corner, he turns his head now and then.
         const uint8_t *spr = (g.st == LOOK && front && (g.timer & 32)) ? SPR2_G_LOOK : G2_WALK[front][cycle];
-        sprite(spr, x, y, flip, REMAP2_G, xray);
+        sprite(spr, x, y, flip, r2, xray);
         return;
     }
-    sprite(G_WALK[front][cycle], x, y, flip, REMAP_G, xray);
+    sprite(G_WALK[front][cycle], x, y, flip, r1, xray);
 }
 
 // ---------------------------------------------------------------------------
@@ -528,9 +578,10 @@ static void room(uint32_t frame) {
     for (int i = 0; i < S.ng; i++) {
         const Guard &g = S.g[i];
         if (!g.mark) continue;
-        int x = SX(g.x, g.y), y = SY(g.x, g.y) - (big() ? 30 : 22);
+        int x = SX(g.x, g.y), y = SY(g.x, g.y) - (big() ? 30 : 22) - (g.type == GT_DRONE ? zs(4) : 0);
         text35(x - 1, y, g.st == CHASE ? "!" : "?", g.st == CHASE ? C_ALERT : C_YELLOW);
     }
+    rain(frame);
     chaff(frame);
     edgeArrows(frame);
 }
@@ -694,7 +745,7 @@ void renderCaught(uint32_t frame) {
     centre(70, "A RETRY  B MAP", C_GRAY);
 }
 
-void renderClear(uint8_t best, int8_t log) {
+void renderClear(uint8_t best, int8_t log, bool crystalNew) {
     gfx_clear(C_BG);
     centre(6, "MISSION CLEAR", C_PLAYER);
     centre(15, ROOMS[S.room].name, C_EDGE);
@@ -715,12 +766,15 @@ void renderClear(uint8_t best, int8_t log) {
     if (S.silent) { gfx_rect(x, 76, 34, 10, C_EDGE);   text35(x + 4, 79, "SILENT", C_EDGE); x += 38; }
     if (S.rank > best) { gfx_rect(x, 76, 38, 10, C_YELLOW); text35(x + 4, 79, "NEW BEST", C_YELLOW); }
 
-    if (log >= 0 && log < LOG_COUNT) {
+    if (crystalNew) {
         crystal(18, 95, 3, 5, hudFrame++, false, false);
         text35(26, 90, "DATA CRYSTAL SECURED", C_PURPLE);
     }
     if (log >= 0) centre(104, "A READ DATA LOG", C_PURPLE);
-    else centre(104, S.room + 1 < MAIN_ROOMS ? "A NEXT ROOM" : "A CITY MAP", C_WHITE);
+    else {
+        const District &D = DISTRICTS[districtOf(S.room)];
+        centre(104, S.room + 1 < D.first + D.count ? "A NEXT ROOM" : "A CITY MAP", C_WHITE);
+    }
     centre(114, "B RETRY  START MAP", C_GRAY);
 }
 
@@ -754,32 +808,33 @@ void renderLog(uint8_t idx, uint32_t t) {
 // The city map: the rooms as blocks on an isometric grid, four to a row.
 // Cleared rooms are green, the next one cyan, locked ones grey; the last
 // room is a red tower.
-void renderSelect(uint8_t sel, const uint8_t *best, uint32_t frame) {
+void renderSelect(uint8_t sel, const uint8_t *best, uint32_t frame, uint8_t district, bool harbour) {
     gfx_clear(C_BG);
-    text35(2, 2, "GRID CITY", C_EDGE);
+    const District &D = DISTRICTS[district];
+    text35(2, 2, D.name, C_EDGE);
     int cleared = 0, held = 0, total = 0;
-    for (int i = 0; i < MAIN_ROOMS; i++) {
+    for (int i = D.first; i < D.first + D.count; i++) {
         if (best[i] & 7) cleared++;
         if (roomHasCrystal(i)) { total++; if (best[i] & 0x80) held++; }
     }
-    bool secret = held >= total;            // VR-00 rises on the map
+    bool secret = district == 0 && held >= total;   // VR-00 rises on the map
     char b[8];
     b[0] = '0' + cleared / 10; b[1] = '0' + cleared % 10; b[2] = '/';
-    b[3] = '0' + MAIN_ROOMS / 10; b[4] = '0' + MAIN_ROOMS % 10; b[5] = 0;
+    b[3] = '0' + D.count / 10; b[4] = '0' + D.count % 10; b[5] = 0;
     text35(126 - text35Width(b), 2, b, C_PLAYER);
-    crystalMark(62, 4, C_PURPLE, held ? C_PURPLE : 0);
+    crystalMark(70, 4, C_PURPLE, held ? C_PURPLE : 0);
     b[0] = '0' + held; b[1] = '/'; b[2] = '0' + total; b[3] = 0;
-    text35(67, 2, b, C_PURPLE);
+    text35(75, 2, b, C_PURPLE);
 
     // Back to front: by row + column. VR-00 sits under the first column.
-    const int cols = 4, rows = (MAIN_ROOMS + cols - 1) / cols + (secret ? 1 : 0);
+    const int cols = 4, rows = (D.count + cols - 1) / cols + (secret ? 1 : 0);
     for (int s = 0; s <= cols - 1 + rows - 1; s++)
         for (int a = 0; a < cols; a++) {
-            int r = s - a, i = r * cols + a;
-            if (r < 0 || r >= rows || i >= ROOM_COUNT) continue;
-            if (i > MAIN_ROOMS) continue;
+            int r = s - a, li = r * cols + a, i = D.first + li;
+            if (r < 0 || r >= rows) continue;
+            if (li > D.count || (li == D.count && !secret)) continue;
             int cx = 64 + (a - r) * 16 - 8, cy = 26 + (a + r) * 8;
-            if (i == SECRET_ROOM) {             // the core: a crystal over a dark slab
+            if (li == D.count) {             // the core: a crystal over a dark slab
                 cx = 20; cy = 70;                // in the open, below the first column
                 int h = 2;
                 uint8_t e = (best[i] & 7) ? C_PLAYER : C_PURPLE;
@@ -794,8 +849,8 @@ void renderSelect(uint8_t sel, const uint8_t *best, uint32_t frame) {
                 }
                 continue;
             }
-            bool open = i == 0 || (best[i - 1] & 7);
-            bool last = i == MAIN_ROOMS - 1;
+            bool open = li == 0 ? (district == 0 || harbour) : (best[i - 1] & 7);
+            bool last = li == D.count - 1;
             bool done = best[i] & 7;
             int h = last ? 14 : done ? 6 : open ? 3 : 1;
             uint8_t top = last ? C_GUARD_DK : done ? C_PLAYER_DK : open ? C_TOP : C_BG;
@@ -839,7 +894,7 @@ void renderSelect(uint8_t sel, const uint8_t *best, uint32_t frame) {
     // About the room under the cursor.
     gfx_hline(4, 84, 120, C_GRID);
     const RoomDef &r = ROOMS[sel];
-    bool open = sel == SECRET_ROOM || sel == 0 || (best[sel - 1] & 7);
+    bool open = sel == SECRET_ROOM || sel == D.first || (best[sel - 1] & 7);
     text35x2(6, 89, r.name, open ? (sel == SECRET_ROOM ? C_PURPLE : C_YELLOW) : C_GRAY);
     if (!open) text35(6, 103, "LOCKED", C_GRAY);
     else {
@@ -858,10 +913,22 @@ void renderSelect(uint8_t sel, const uint8_t *best, uint32_t frame) {
         sprite(ICONS[r.item], 82 + 4, 95, false, REMAP_ICON, false);
         text35(94, 90, "NEW", C_PLAYER);
         text35(76, 99, itemName(r.item), C_WHITE);
+    } else if (district == 1 && open) {                         // what's waiting in there
+        static const char *const KIND[5] = { "", "DRONES", "DOGS", "HEAVIES", "SNIPER" };
+        int y = 90;
+        uint8_t seen = 0;
+        for (int k = 0; k < r.nGuards && y < 108; k++) {
+            uint8_t t = r.guards[k].n >> 4;
+            if (!t || (seen & (1 << t))) continue;
+            seen |= 1 << t;
+            text35(76, y, KIND[t], C_GUARD);
+            y += 9;
+        }
     } else if (r.nCams) {
         gfx_fillRect(80, 90, 5, 4, C_PURPLE);
         text35(88, 90, "CAMERAS", C_PURPLE);
     }
+    if (harbour) text35(64 - text35Width("SEL MAP") / 2, 120, "SEL MAP", C_GRAY);
     text35(6, 120, "A START", C_WHITE);
     text35(126 - text35Width("B TITLE"), 120, "B TITLE", C_GRAY);
 }

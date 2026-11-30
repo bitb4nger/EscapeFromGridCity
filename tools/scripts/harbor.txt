@@ -1,0 +1,104 @@
+# v0.5 stage 2: Null Harbor's map, rooms and enemies.
+cal
+tap A
+wait 4
+say C 13
+tap SELECT
+wait 10
+snap map_harbor
+# Every room at a glance.
+say R 13
+wait 12
+snap nh01
+say R 14
+wait 12
+snap nh02
+say R 15
+wait 12
+snap nh03
+say R 16
+wait 12
+snap nh04
+say R 17
+wait 12
+snap nh05
+say R 18
+wait 12
+snap nh06
+say R 19
+wait 12
+snap nh07
+say R 20
+wait 12
+snap nh08
+say R 21
+wait 12
+snap nh09
+say R 22
+wait 12
+perf
+wait 60
+perf nh10
+snap nh10
+# A drone sees over the crates (NH-01): stand in the open below its route.
+say R 13
+wait 2
+say W 3 5
+wait 40
+say G
+snap drone_sees
+# A dog smells the box (NH-04).
+say R 16
+wait 2
+say E 3
+tap B
+wait 2
+say W 2 3
+wait 60
+say G
+snap dog_box
+# A heavy shrugs off the knife (NH-05), then takes two darts.
+say R 17
+wait 2
+say U 0 4 4 128
+say W 5 4
+say E 1
+wait 2
+tap B
+wait 2
+say G
+snap heavy_knife
+# The sniper sees you across the yard (NH-07).
+say R 19
+wait 2
+say W 2 4
+wait 20
+say G
+snap sniper
+# The way in: clearing VR-00 goes to Null Harbor's map.
+say C 12
+say X 7
+say R 12
+wait 4
+say W 7 1
+wait 3
+say W 7 7
+wait 3
+tap A
+wait 10
+tap A
+wait 10
+snap vr00_to_harbor
+# A harbour crystal brought out (NH-04), then on to NH-05.
+say R 16
+wait 2
+say W 4 5
+wait 3
+say W 7 6
+wait 3
+say W 7 7
+wait 6
+snap nh04_clear
+tap A
+wait 6
+say G

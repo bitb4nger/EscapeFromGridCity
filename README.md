@@ -6,11 +6,13 @@ reach the exit pad, and don't get seen.
 
 ![gameplay](docs/gameplay.gif)
 
-Version 0.43 has twelve rooms (VR-01 to VR-12) on a city map, five items,
+Version 0.44 has twelve rooms (VR-01 to VR-12) on a city map, five items,
 security cameras, and bodies you can drag out of sight. The camera is
 zoomed to 2x and follows you; walls between you and the camera turn into
 dotted wireframes; an alert pulls the camera back to show the whole room.
 Seven rooms hide a data crystal; bring them all out to open a secret room.
+Clear that, and a second district opens: Null Harbor, ten more rooms with
+drones, dogs, heavies and snipers.
 It was built and tested in the CHGame simulator. It hasn't been run on a
 real CHGame yet.
 
@@ -77,6 +79,25 @@ real CHGame yet.
   the first column (press down from VR-09). Clearing it plays the ending.
 - Saved in the top bit of each room's save byte. Holding all seven also
   gives you the camo.
+
+## Null Harbor
+
+![Null Harbor](docs/harbor.png)
+
+Clearing VR-00 opens **Null Harbor**, the city outside the grid: ten rooms,
+NH-01 to NH-10, drawn in amber wireframe with rain falling through them.
+On the map, SELECT switches between the two districts. Three of its rooms
+hide crystals (NH-04, NH-07, NH-10).
+
+| Enemy | First seen | What's different |
+|---|---|---|
+| Drone | NH-01 | Flies its route straight over walls and crates, and sees a wide circle below it over any wall. Doesn't hear. Out of reach of takedowns and the knife: only a dart brings it down. Chaff blinds it. Holds its route in an alert. |
+| Dog | NH-03 | Runs half again as fast as a guard and hears further. Smells you within about a tile and a quarter, through the box and the camo, whichever way it faces. |
+| Heavy | NH-05 | Armoured: a takedown or the knife just turns him round and raises the alert. Takes two darts. Slow. |
+| Sniper | NH-07 | Stands his post with a sight seven tiles long and very narrow, and a red dot where it ends. A noise turns his aim, not his feet. Holds his post in an alert. |
+
+A room's enemy kinds are the top four bits of its `GuardDef.n`
+(`DRONE | 2`: a drone with two waypoints), so they cost no room data.
 
 ## Saving
 

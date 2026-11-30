@@ -17,7 +17,14 @@
 #pragma once
 #include <stdint.h>
 
+// n: the number of waypoints (1: a sentry, looking toward face), plus the
+// enemy's kind in the top four bits (Game.h's GuardType: DRONE, DOG ...).
 struct GuardDef { uint8_t n; uint8_t wx[4], wy[4]; uint8_t face; };
+static inline uint8_t wpN(const GuardDef &d) { return d.n & 15; }
+#define DRONE  0x10
+#define DOG    0x20
+#define HEAVY  0x30
+#define SNIPER 0x40
 struct LaserDef { uint8_t x0, y0, x1, y1; };
 struct CamDef   { uint8_t x, y, face, amp; };
 
@@ -213,8 +220,153 @@ static const RoomDef ROOMS[] = {
       2, { { 2, 5, 2, 5 }, { 6, 5, 6, 5 } },
       30 * 80, 0,
       2, { { 1, 3, 0, 30 }, { 7, 2, 128, 40 } } },
+
+    // --- Null Harbor: the city outside the grid (or so they say) ---------
+    { "NH-01",                              // the pier: a drone over the crates
+      "33333333"
+      "3P......"
+      "3..2..2."
+      "3..2..2."
+      "3......."
+      "3.1..1.."
+      "3......K"
+      "3.2...2E",
+      2, { { DRONE | 2, { 1, 6 }, { 4, 4 } },
+           { 2, { 4, 4 }, { 1, 6 } } },
+      0, {},
+      30 * 45, 0 },
+    { "NH-02",                              // container stacks: two drones crossing
+      "33333333"
+      "3P..1..."
+      "3.22.22."
+      "3.22.22."
+      "3......."
+      "3.22.22."
+      "3.22.22K"
+      "3......E",
+      3, { { DRONE | 2, { 1, 7 }, { 4, 4 } },
+           { DRONE | 2, { 4, 4 }, { 2, 7 } },
+           { 1, { 7 }, { 1 }, 64 } },
+      0, {},
+      30 * 50, 0 },
+    { "NH-03",                              // the kennels: a dog's nose
+      "33333333"
+      "3P.2...."
+      "3..2.1.."
+      "3..2...."
+      "3......."
+      "3.222.2."
+      "3....1.K"
+      "3......E",
+      2, { { DOG | 3, { 4, 6, 4 }, { 1, 3, 4 } },
+           { 2, { 1, 5 }, { 6, 7 } } },
+      0, {},
+      30 * 50, 0 },
+    { "NH-04",                              // the warehouse: dogs see through boxes
+      "33333333"
+      "3P......"
+      "3.1..1.."
+      "3......."
+      "3..222.."
+      "3..2C2.."
+      "3......K"
+      "3......E",
+      3, { { DOG | 2, { 1, 6 }, { 3, 3 } },
+           { DOG | 2, { 6, 1 }, { 6, 6 } },
+           { 1, { 6 }, { 1 }, 64 } },
+      0, {},
+      30 * 55, 0 },
+    { "NH-05",                              // the armoury: a heavy
+      "33333333"
+      "3P..2..."
+      "3...2..."
+      "3.1.2.1."
+      "3......."
+      "3.2222.."
+      "3.....K."
+      "3.1....E",
+      2, { { HEAVY | 3, { 5, 5, 1 }, { 1, 4, 4 } },
+           { 2, { 3, 5 }, { 6, 6 } } },
+      0, {},
+      30 * 55, 0 },
+    { "NH-06",                              // the control room: heavies under cameras
+      "33333333"
+      "3P......"
+      "3.22.22."
+      "3......."
+      "3.2..2.."
+      "3.2..2.K"
+      "3......."
+      "3.1..1.E",
+      2, { { HEAVY | 2, { 3, 3 }, { 3, 6 } },
+           { HEAVY | 2, { 7, 7 }, { 1, 4 } } },
+      0, {},
+      30 * 60, 0,
+      2, { { 1, 3, 0, 30 }, { 7, 6, 128, 30 } } },
+    { "NH-07",                              // the crane yard: a sniper
+      "33333333"
+      "3P.....K"
+      "3......."
+      "3.1.1.1."
+      "3......."
+      "3.1.1.1."
+      "3.....C."
+      "3......E",
+      2, { { SNIPER | 1, { 7 }, { 4 }, 128 },
+           { 2, { 2, 6 }, { 2, 2 } } },
+      0, {},
+      30 * 55, 0 },
+    { "NH-08",                              // the rooftops: a sniper and drones
+      "33333333"
+      "3P..2..."
+      "3...2..."
+      "3......."
+      "32.222.2"
+      "3......."
+      "3...1..K"
+      "3......E",
+      3, { { SNIPER | 1, { 6 }, { 7 }, 192 },
+           { DRONE | 2, { 1, 7 }, { 5, 5 } },
+           { DRONE | 2, { 5, 7 }, { 1, 3 } } },
+      2, { { 2, 4, 2, 4 }, { 6, 4, 6, 4 } },
+      30 * 60, 0 },
+    { "NH-09",                              // the substation: a bit of everything
+      "33333333"
+      "3P.2...."
+      "3..2.22."
+      "3..2...."
+      "3......."
+      "3.22.2.2"
+      "3....2.K"
+      "3.1....E",
+      3, { { DOG | 2, { 4, 7 }, { 1, 4 } },
+           { HEAVY | 2, { 1, 5 }, { 4, 4 } },
+           { SNIPER | 1, { 4 }, { 7 }, 192 } },
+      0, {},
+      30 * 65, 0,
+      1, { { 7, 1, 64, 30 } } },
+    { "NH-10",                              // the lighthouse: the way out
+      "33333333"
+      "3P......"
+      "3.4..4.."
+      "3......."
+      "3.4C.4.."
+      "3......."
+      "3.4..4.K"
+      "3......E",
+      3, { { DRONE | 2, { 1, 7 }, { 3, 3 } },
+           { DOG | 2, { 1, 7 }, { 5, 5 } },
+           { HEAVY | 2, { 4, 4 }, { 1, 7 } } },
+      0, {},
+      30 * 70, 0,
+      1, { { 7, 1, 64, 30 } } },
 };
 static const uint8_t ROOM_COUNT = sizeof(ROOMS) / sizeof(ROOMS[0]);
+
+// The maps: Grid City (and VR-00 under it), then Null Harbor.
+struct District { const char *name; uint8_t first, count; };
+static const District DISTRICTS[2] = { { "GRID CITY", 0, 12 }, { "NULL HARBOR", 13, 10 } };
+static inline uint8_t districtOf(uint8_t room) { return room >= DISTRICTS[1].first ? 1 : 0; }
 static const uint8_t MAIN_ROOMS = 12;           // on the city map's grid
 static const uint8_t SECRET_ROOM = 12;          // VR-00
 
