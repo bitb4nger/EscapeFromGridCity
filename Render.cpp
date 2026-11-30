@@ -303,7 +303,8 @@ static void cones() {
         guardSight(g.type, range, fov);
         Cone c;
         cone(g.x, g.y, g.face, fov, range, c, g.type != GT_DRONE);
-        fan(g.x, g.y, c, g.st == CHASE || g.sees ? C_ALERT : C_YELLOW);
+        if (g.type == GT_BOSS && g.mark) continue;        // between pillars, he sees nothing
+        fan(g.x, g.y, c, g.st == CHASE || g.sees ? C_ALERT : g.type == GT_BOSS ? C_PURPLE : C_YELLOW);
         if (g.type == GT_SNIPER) {               // his laser sight: a red dot where the middle ray ends
             int m = RAYS / 2;
             gfx_fillRect(SX(c.x[m], c.y[m]) - 1, SY(c.x[m], c.y[m]) - 1, 2, 2, C_ALERT);
@@ -394,6 +395,8 @@ static const uint8_t REMAP_H[5] = { 0, C_WHITE, C_GRAY, C_ALERT, C_GUARD };
 static const uint8_t REMAP_S[5] = { 0, C_GUARD, C_GUARD_DK, C_ALERT, C_PURPLE };
 static const uint8_t REMAP2_H[11] = { 0, C_WHITE, C_GRAY, C_ALERT, C_GUARD, C_RIGHT, C_RIGHT, C_WHITE, C_ALERT, 0, 0 };
 static const uint8_t REMAP2_S[11] = { 0, C_GUARD, C_GUARD_DK, C_ALERT, C_PURPLE, C_RIGHT, C_RIGHT, C_WHITE, C_ALERT, 0, 0 };
+static const uint8_t REMAP_B[5] = { 0, C_PURPLE, C_WHITE, C_ALERT, C_PURPLE };
+static const uint8_t REMAP2_B[11] = { 0, C_PURPLE, C_WHITE, C_ALERT, C_PURPLE, C_GRAY, C_PURPLE, C_WHITE, C_ALERT, 0, 0 };
 static const uint8_t REMAP_WRECK[11] = { 0, C_GRAY, C_RIGHT, C_GRAY, C_GRAY, C_RIGHT, C_RIGHT, C_GRAY, C_GRAY, 0, 0 };
 
 static void drawGuard(const Guard &g, bool xray) {
@@ -415,8 +418,9 @@ static void drawGuard(const Guard &g, bool xray) {
         sprite(spr, x, y, flip, ko ? REMAP_WRECK : big() ? REMAP2_G : REMAP_G, xray);
         return;
     }
-    const uint8_t *r1 = g.type == GT_HEAVY ? REMAP_H : g.type == GT_SNIPER ? REMAP_S : REMAP_G;
-    const uint8_t *r2 = g.type == GT_HEAVY ? REMAP2_H : g.type == GT_SNIPER ? REMAP2_S : REMAP2_G;
+    const uint8_t *r1 = g.type == GT_HEAVY ? REMAP_H : g.type == GT_SNIPER ? REMAP_S : g.type == GT_BOSS ? REMAP_B : REMAP_G;
+    const uint8_t *r2 = g.type == GT_HEAVY ? REMAP2_H : g.type == GT_SNIPER ? REMAP2_S : g.type == GT_BOSS ? REMAP2_B : REMAP2_G;
+    if (g.type == GT_BOSS && g.mark) xray = true;    // blinking from pillar to pillar
     if (ko) {
         if (big()) sprite(SPR2_G_KO, x, y, false, r2, xray);
         else       sprite(SPR_G_KO, x, y, false, r1, xray);
@@ -773,7 +777,7 @@ void renderClear(uint8_t best, int8_t log, bool crystalNew) {
     if (log >= 0) centre(104, "A READ DATA LOG", C_PURPLE);
     else {
         const District &D = DISTRICTS[districtOf(S.room)];
-        centre(104, S.room + 1 < D.first + D.count ? "A NEXT ROOM" : "A CITY MAP", C_WHITE);
+        centre(104, S.room == BOSS_ROOM ? "A CONTINUE" : S.room + 1 < D.first + D.count ? "A NEXT ROOM" : "A CITY MAP", C_WHITE);
     }
     centre(114, "B RETRY  START MAP", C_GRAY);
 }
@@ -803,6 +807,55 @@ void renderLog(uint8_t idx, uint32_t t) {
     buf[i] = 0;
     text35(9, 62, buf, C_WHITE);
     if (!m[i]) centre(112, end ? "A CITY MAP" : "A CONTINUE", (t & 16) ? C_YELLOW : C_WHITE);
+}
+
+// A radio call: the caller's face in a little screen, their name and
+// frequency, and the page typed out two letters a frame. who 0xFF: no one
+// (the narrator). choice >= 0: a YES / NO question under it.
+void renderComms(uint8_t who, const char *text, int len, uint32_t t, int8_t choice) {
+    gfx_clear(C_BG);
+    static const char *const NAME[3] = { "COL. HALE", "ECHO", "THE ARCHIVIST" };
+    static const char *const FREQ[3] = { "141.80", "915.0", "---.--" };
+    static const uint8_t COL[3] = { C_GRAY, C_PLAYER, C_PURPLE };
+    if (who < 3) {
+        uint8_t c = COL[who];
+        gfx_rect(6, 6, 38, 38, c);
+        int j = (who == ECHO && (t & 31) < 3) ? 2 : 0;                   // Echo's signal jitters
+        // A wireframe head: an octagon, eyes, mouth, and each caller's mark.
+        gfx_line(17 + j, 13, 33 + j, 13, c); gfx_line(33 + j, 13, 37 + j, 19, c);
+        gfx_line(37 + j, 19, 37 + j, 31, c); gfx_line(37 + j, 31, 30 + j, 38, c);
+        gfx_line(30 + j, 38, 20 + j, 38, c); gfx_line(20 + j, 38, 13 + j, 31, c);
+        gfx_line(13 + j, 31, 13 + j, 19, c); gfx_line(13 + j, 19, 17 + j, 13, c);
+        if (who == HALE) {                                               // brows and a moustache
+            gfx_hline(17, 21, 6, C_WHITE); gfx_hline(27, 21, 6, C_WHITE);
+            gfx_hline(19, 24, 3, c); gfx_hline(28, 24, 3, c);
+            gfx_line(19, 31, 25, 29, C_WHITE); gfx_line(25, 29, 31, 31, C_WHITE);
+        } else if (who == ECHO) {                                        // your bandana
+            gfx_hline(13 + j, 20, 25, C_EDGE); gfx_line(37 + j, 20, 41 + j, 25, C_EDGE);
+            gfx_hline(19 + j, 25, 3, C_WHITE); gfx_hline(28 + j, 25, 3, C_WHITE);
+            gfx_hline(21 + j, 32, 8, c);
+        } else {                                                         // one great eye
+            gfx_ellipse(25, 25, 8, 4, c);
+            gfx_fillRect(24 + (int)((t >> 4) % 3) - 1, 24, 3, 3, C_ALERT);
+            gfx_hline(20, 33, 10, c);
+        }
+        for (int y = 8; y < 43; y += 2) if (((y + t) & 6) == 0) gfx_hline(7, y, 36, C_BG);   // scanlines
+        text35(50, 10, NAME[who], c);
+        text35(50, 19, FREQ[who], C_GRAY);
+        if ((t & 16) && (int)t * 2 < len) text35(50, 30, "INCOMING", C_EDGE);
+    }
+    static char buf[200];
+    int n = (int)(t * 2);
+    if (n > len) n = len;
+    if (n > (int)sizeof buf - 1) n = sizeof buf - 1;
+    memcpy(buf, text, n); buf[n] = 0;
+    text35(8, who < 3 ? 54 : 40, buf, C_WHITE);
+    if (n < len) return;
+    if (choice >= 0) {
+        text35(28, 98, choice ? "> YES" : "  YES", choice ? C_ALERT : C_GRAY);
+        text35(74, 98, choice ? "  NO" : "> NO", choice ? C_GRAY : C_YELLOW);
+    }
+    if (t & 16) centre(114, text[len] == '|' ? "A MORE" : "A", C_YELLOW);
 }
 
 // The city map: the rooms as blocks on an isometric grid, four to a row.
@@ -914,7 +967,7 @@ void renderSelect(uint8_t sel, const uint8_t *best, uint32_t frame, uint8_t dist
         text35(94, 90, "NEW", C_PLAYER);
         text35(76, 99, itemName(r.item), C_WHITE);
     } else if (district == 1 && open) {                         // what's waiting in there
-        static const char *const KIND[5] = { "", "DRONES", "DOGS", "HEAVIES", "SNIPER" };
+        static const char *const KIND[6] = { "", "DRONES", "DOGS", "HEAVIES", "SNIPER", "ARCHIVIST" };
         int y = 90;
         uint8_t seen = 0;
         for (int k = 0; k < r.nGuards && y < 108; k++) {

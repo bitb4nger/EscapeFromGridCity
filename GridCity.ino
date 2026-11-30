@@ -141,7 +141,72 @@ static bool roomOpen(uint8_t i) {
     return i == 0 || rankOf(i - 1);
 }
 
-static void startRoom(uint8_t r) {
+// ---------------------------------------------------------------------------
+// Radio calls and the ending: text typed out a page at a time ('|' turns a
+// page). A shows the rest of a page, then turns it; START skips.
+static const uint8_t CALL_BIT = 0x40;     // a room's call has been heard (save byte)
+static const char *commsPtr;              // the page being shown
+static uint8_t commsWho;
+static uint32_t commsStart;
+static int8_t endStep = -1;               // the ending's page, or -1 in a room's call
+static int8_t endChoice = -1;             // on the last question: 0 NO, 1 YES
+static char reading[320];                 // what the Archivist reads in you
+
+static void showComms(uint8_t who, const char *text) {
+    commsWho = who; commsPtr = text; commsStart = chgame.frameCount;
+}
+static int pageLen(const char *p) { int n = 0; while (p[n] && p[n] != '|') n++; return n; }
+
+static uint8_t crystalsAll() {               // both districts
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < ROOM_COUNT; i++) if (saved.best[i] & CRYSTAL_BIT) n++;
+    return n;
+}
+static uint8_t crystalsAllTotal() {
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < ROOM_COUNT; i++) if (roomHasCrystal(i)) n++;
+    return n;
+}
+
+// The Archivist reads you: the save's counts and the other games on your
+// card. Built once, as he starts talking.
+// (Built with put()/num(), not snprintf: printf would cost the release build
+// about 5 KB.)
+static char *rp;
+static void put(const char *t) { while (*t && rp < reading + sizeof reading - 1) *rp++ = *t++; *rp = 0; }
+static void num(unsigned v) { char d[6]; int n = 0; do { d[n++] = '0' + v % 10; v /= 10; } while (v); while (n) { char c[2] = { d[--n], 0 }; put(c); } }
+static void readMind() {
+    rp = reading;
+    put("I AM THE ARCHIVIST.\nI KEEP WHAT YOU\nFORGET. LET ME READ\nYOU, COPY 41.|CAUGHT ");
+    uint16_t c = saved.catches;
+    num(c);
+    put(" TIMES.\n");
+    put(c == 0 ? "NEVER? ...LIAR.\n" : c > 20 ? "SLOPPY. I WATCHED.\n" : "I SAW EVERY ONE.\n");
+    num(saved.kos);
+    put(" GUARDS PUT DOWN.\nAND HALE IS THE\nMONSTER?|");
+    uint8_t held = crystalsAll(), all = crystalsAllTotal();
+    if (held >= all) put("EVERY CRYSTAL. YOU\nWANT TO BE WHOLE.\nHOW TOUCHING.|");
+    else { put("YOU LEFT "); num(all - held); put(" PIECES\nOF YOURSELF BEHIND.\nCARELESS.|"); }
+    if (!cardCount()) put("NO OTHER GAMES ON\nYOUR CARD. I'M ALL\nYOU HAVE.|");
+    else {
+        const char *t = cardTitle(0);
+        // A favourite he recognises, if there is one.
+        for (uint8_t i = 0; i < cardCount(); i++) {
+            const char *u = cardTitle(i);
+            if (strstr(u, "VECTOR") || strstr(u, "SKYLARK")) { t = u; break; }
+        }
+        char nm[17]; strncpy(nm, t, 16); nm[16] = 0;
+        if (strstr(t, "VECTOR")) put("VECTOR ZONE. TANKS.\nYOU HIDE IN ARMOUR\nLIKE YOU HIDE IN\nTHAT BOX.|");
+        else if (strstr(t, "SKYLARK")) put("SKYLARK. YOU'D RATHER\nFLY AWAY THAN FACE\nWHAT YOU ARE.|");
+        else if (strstr(t, "JACK") || strstr(t, "POKER") || strstr(t, "ROULET") || strstr(t, "SLOT") ||
+                 strstr(t, "CRAPS") || strstr(t, "BINGO") || strstr(t, "BACCAR")) {
+            put(nm); put(". A GAMBLER.\nYOU BET ON THIS\nLITTLE MACHINE TOO.|");
+        } else { put(nm); put("?\nSTRANGE TASTE.\nI'LL ALLOW IT.|"); }
+    }
+    put("YOU CAN'T HIT WHAT\nREADS YOU. GO ON.\nTRY.");
+}
+
+static void startRoom(uint8_t r, bool calls = true) {
     S.screen = PLAY;
     loadRoom(r);
     if (district != districtOf(r)) { district = districtOf(r); districtPalette(district); }
@@ -150,7 +215,29 @@ static void startRoom(uint8_t r) {
     cameraReset();
     lastLevel = 0xFF;
     logIdx = -1; logShow = false;
+    endStep = -1; endChoice = -1;
+    // Its radio call, the first time.
+    if (calls && !(saved.best[r] & CALL_BIT)) {
+        if (r == BOSS_ROOM) { readMind(); showComms(ARCHIVIST, reading); S.screen = COMMS; }
+        for (uint8_t i = 0; i < CALL_COUNT; i++)
+            if (CALLS[i].room == r) { showComms(CALLS[i].who, CALLS[i].text); S.screen = COMMS; }
+    }
     chgame.clearButtonState();
+}
+
+// The ending's pages: Echo; then, with every crystal, the question, else his
+// regret; then the way out or Hale's way.
+static void endingPage() {
+    endChoice = -1;
+    switch (endStep) {
+    case 0: showComms(ECHO, END_ECHO); break;
+    case 1:
+        if (crystalsAll() >= crystalsAllTotal()) { showComms(ECHO, END_ASK); endChoice = 0; }
+        else { showComms(ECHO, END_SHORT); endStep = 2; }
+        break;
+    case 3: showComms(0xFF, END_FREE); break;
+    default: showComms(HALE, END_HALE); endStep = 4; break;
+    }
 }
 
 // The floor grid and the void turn red in an alert: two palette slots, so
@@ -192,7 +279,14 @@ static bool debugHook(char cmd, const char *args) {
         g.st = LOOK; g.timer = 600;
         return true;
     }
-    case 'R': startRoom(dbg::parseNum(args, 10)); return true;
+    case 'R': startRoom(dbg::parseNum(args, 10), false); return true;   // no radio call
+    case 'Z': debugWin(); return true;   // Z: the boss goes down (for the ending's tests)
+    case 'V': {                          // V n: start room n with its call, heard or not
+        int n = dbg::parseNum(args, 10);
+        saved.best[n] &= ~CALL_BIT;
+        startRoom(n);
+        return true;
+    }
     case 'C': {                         // C n: count rooms 0..n-1 as cleared (rank B)
         int n = dbg::parseNum(args, 10);
         for (int i = 0; i < MAX_ROOMS; i++) saved.best[i] = i < n ? 3 : 0;
@@ -212,7 +306,7 @@ static bool debugHook(char cmd, const char *args) {
     }
     case 'X': {                         // X n: hold the data crystals of the first n crystal rooms
         int n = dbg::parseNum(args, 10);
-        for (int i = 0; i < MAIN_ROOMS; i++) {
+        for (int i = 0; i < ROOM_COUNT; i++) {
             saved.best[i] &= ~CRYSTAL_BIT;
             if (roomHasCrystal(i) && n > 0) { saved.best[i] |= CRYSTAL_BIT; n--; }
         }
@@ -326,12 +420,42 @@ void loop() {
         if (hit & A_BUTTON) startRoom(S.room);
         else if (hit & B_BUTTON) toMap();
         break;
+    case COMMS:
+    case ENDING: {
+        int len = pageLen(commsPtr);
+        bool done = (int)(f - commsStart) * 2 >= len;
+        if (endChoice >= 0 && done && (hit & (LEFT_BUTTON | RIGHT_BUTTON))) { endChoice ^= 1; audio::sfx(FX_MENU); }
+        bool skip = (hit & START_BUTTON) && S.screen == COMMS;
+        if (!(hit & A_BUTTON) && !skip) break;
+        if (!done && !skip) { commsStart = f - len; break; }          // the rest of the page
+        audio::sfx(FX_SELECT);
+        if (commsPtr[len] == '|' && !skip) { showComms(commsWho, commsPtr + len + 1); break; }
+        if (S.screen == COMMS) {                                     // into the room
+            saved.best[S.room] |= CALL_BIT; dirty = true;
+            S.screen = PLAY; chgame.clearButtonState();
+            break;
+        }
+        // The ending.
+        if (endStep == 1) {
+            if (endChoice == 1) {                                      // YES: he goes, and so does it all
+                memset(&saved, 0, sizeof saved);
+                save::store(MAGIC, SAVE_VERSION, saved);
+                dirty = false;
+                endStep = 3;
+            } else endStep = 2;
+            endingPage();
+        } else if (endStep == 0) { endStep = 1; endingPage(); }
+        else if (endStep == 2) endingPage();
+        else toTitle();                                                // after the last page
+        break;
+    }
     case CLEAR:
         // A data crystal brought out: A reads its log before moving on.
         if (logIdx >= 0 && !logShow) {
             if (hit & A_BUTTON) { logShow = true; logStart = f; audio::sfx(FX_SELECT); break; }
         } else if (hit & A_BUTTON) {
             // Back to the map after a district's last room, VR-00, or the log that opens it.
+            if (S.room == BOSS_ROOM) { S.screen = ENDING; endStep = 0; endingPage(); break; }
             const District &D = DISTRICTS[districtOf(S.room)];
             bool map = S.room + 1 >= D.first + D.count || logIdx == LOG_COUNT - 1;
             if (map) toMap(); else startRoom(S.room + 1);
@@ -356,6 +480,8 @@ void loop() {
     case PAUSE:  renderPlay(f); renderPause(); break;
     case ITEMS:  renderPlay(f); renderItems(); break;
     case CAUGHT: renderCaught(f); break;
+    case COMMS:
+    case ENDING: renderComms(commsWho, commsPtr, pageLen(commsPtr), f - commsStart, endChoice); break;
     case CLEAR:
         if (logShow) renderLog((uint8_t)logIdx, f - logStart);
         else renderClear(prevBest, logIdx, crystalNew);

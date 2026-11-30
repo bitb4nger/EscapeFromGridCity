@@ -175,6 +175,7 @@ void loadRoom(uint8_t idx) {
     S.screen = keep;
     S.room = idx;
     S.crystX = 0xFF;
+    S.cardX = 0xFF;
     const RoomDef &r = ROOMS[idx];
     loadMap(r.map);
     for (int y = 0; y < N; y++)
@@ -196,7 +197,8 @@ void loadRoom(uint8_t idx) {
         g.st = PATROL;
         g.wake = 0xFF;
         g.type = r.guards[i].n >> 4;
-        g.hp = g.type == GT_HEAVY ? 2 : 1;
+        g.hp = g.type == GT_HEAVY ? 2 : g.type == GT_BOSS ? 3 : 1;
+        if (g.type == GT_BOSS) { g.timer = 150; g.base = iatan2(1024 - g.y, 1024 - g.x); }
         setWaypoint(g);
         g.face = n == 1 ? r.guards[i].face : iatan2(g.ty - g.y, g.tx - g.x);
     }
@@ -218,6 +220,8 @@ void loadRoom(uint8_t idx) {
     S.ammo[IT_PISTOL] = 3;
     S.ammo[IT_DECOY] = 2;
     S.ammo[IT_CHAFF] = 2;
+    if (S.cardX == 0xFF) S.hasCard = true;          // no keycard here
+    if (r.nGuards && (r.guards[0].n >> 4) == GT_BOSS) { S.ammo[IT_PISTOL] = 9; S.ammo[IT_CHAFF] = 4; }
     S.chaffTimer = 0; S.camo = false;
     S.equip = IT_HANDS;
     if (r.item) {
@@ -246,7 +250,7 @@ static void raiseAlert() {
         Guard &g = S.g[i];
         if (g.st == KO) continue;
         if (g.st != CHASE) { g.mark = 20; g.timer = 12; }   // a moment to react: "!"
-        if (g.type == GT_DRONE || g.type == GT_SNIPER) continue;   // they hold their posts and watch
+        if (g.type == GT_DRONE || g.type == GT_SNIPER || g.type == GT_BOSS) continue;   // they hold their posts
         g.st = CHASE;
     }
 }
@@ -329,9 +333,28 @@ static bool claimed(int body) {
     return false;
 }
 
+// The Archivist: he stands between the pillars and sweeps his gaze; every
+// five seconds he blinks to the next one. If his gaze touches you, he has
+// read you: caught.
+static void bossBlink(Guard &g) {
+    const GuardDef &d = ROOMS[S.room].guards[g.def];
+    g.wp = (g.wp + 1) % wpN(d);
+    g.x = d.wx[g.wp] * TILE + 128; g.y = d.wy[g.wp] * TILE + 128;
+    g.base = iatan2(S.p.y - g.y, S.p.x - g.x) + 64;   // he never looks straight at you at first
+    g.timer = 150; g.mark = 12;
+    S.snd |= SND_HUH;
+}
+
 static void guardThink(Guard &g) {
     if (g.mark) g.mark--;
     if (g.st == KO) { g.sees = false; return; }
+    if (g.type == GT_BOSS) {
+        g.face = (uint8_t)(g.base + fx::isin(g.timer * 3) * 56 / 256);
+        g.sees = !g.mark && seesPlayer(g);
+        if (g.sees) { S.screen = CAUGHT; S.snd |= SND_CAUGHT; return; }
+        if (--g.timer == 0) bossBlink(g);
+        return;
+    }
     g.sees = seesPlayer(g);
     // A dog smells you close by: box, camo, behind him or not.
     if (g.type == GT_DOG && dist2(S.p.x - g.x, S.p.y - g.y) < 320 * 320) g.sees = true;
@@ -349,7 +372,7 @@ static void guardThink(Guard &g) {
     if (g.sees) raiseAlert();
 
     // Heard something?
-    int ear = g.type == GT_DOG ? S.p.noise * 3 / 2 : S.p.noise;
+    int ear = g.type == GT_DOG ? S.p.noise * 3 / 2 : S.p.noise;   // (the boss has his own think)
     if (g.st != CHASE && ear && g.type != GT_DRONE &&
         dist2(S.p.x - g.x, S.p.y - g.y) < (int32_t)ear * ear)
         investigate(g, S.p.x, S.p.y);
@@ -436,7 +459,7 @@ static bool takedown() {
         if (g.st == KO || g.st == CHASE) continue;
         int dx = S.p.x - g.x, dy = S.p.y - g.y;
         if (dist2(dx, dy) > (int32_t)GRAB * GRAB) continue;
-        if (g.type == GT_DRONE) continue;                      // out of reach
+        if (g.type == GT_DRONE || g.type == GT_BOSS) continue;  // out of reach
         if (angleDiff(iatan2(dy, dx), g.face) < 72) continue;  // it can see you coming
         if (g.type == GT_HEAVY) { g.face = g.base = iatan2(dy, dx); say("ARMORED"); raiseAlert(); return true; }
         knockOut(g);
@@ -481,7 +504,7 @@ static void knife() {
         int dx = g.x - S.p.x, dy = g.y - S.p.y;
         if (dist2(dx, dy) > (int32_t)KNIFE_REACH * KNIFE_REACH) continue;
         if (angleDiff(iatan2(dy, dx), S.p.face) > 48) continue;
-        if (g.type == GT_DRONE) continue;                      // out of reach
+        if (g.type == GT_DRONE || g.type == GT_BOSS) continue; // out of reach
         if (g.type == GT_HEAVY) { g.face = g.base = iatan2(-dy, -dx); say("ARMORED"); raiseAlert(); return; }
         knockOut(g);
         say("KNIFE");
@@ -507,6 +530,8 @@ void aimRay(int &ex, int &ey, int &hit) {
     ey = S.p.y + sy * d / 256;
 }
 
+static void finish();
+
 // A tranquilliser dart, suppressed: a guard close by still hears it.
 static void fire() {
     int ex, ey, hit;
@@ -514,7 +539,13 @@ static void fire() {
     S.ammo[IT_PISTOL]--;
     S.shotX = ex; S.shotY = ey; S.shotTimer = 4;
     S.snd |= SND_SHOT;
-    if (hit >= 0) {
+    if (hit >= 0 && S.g[hit].type == GT_BOSS) {
+        // He reads the shot before you take it, unless chaff jams him.
+        Guard &g = S.g[hit];
+        if (!S.chaffTimer) { say("HE SAW IT COMING"); bossBlink(g); }
+        else if (--g.hp) { say("HE FELT THAT"); bossBlink(g); }
+        else { knockOut(g); finish(); }
+    } else if (hit >= 0) {
         Guard &g = S.g[hit];
         if (--g.hp) { say("ARMOR HIT"); investigate(g, S.p.x, S.p.y); }   // a heavy takes two
         else { knockOut(g); say(g.type == GT_DRONE ? "DRONE DOWN" : "TRANQ HIT"); }
@@ -567,6 +598,11 @@ static void finish() {
     S.rank = r;
     S.screen = CLEAR;
     S.snd |= SND_CLEAR;
+}
+
+void debugWin() {                           // the debug Z: knock the boss out, room clear
+    for (int i = 0; i < S.ng; i++) if (S.g[i].type == GT_BOSS) knockOut(S.g[i]);
+    finish();
 }
 
 void tick(uint8_t held, uint8_t pressed, uint8_t released) {

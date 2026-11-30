@@ -4,7 +4,11 @@ wait 40
 tap A
 wait 20
 tap A
-wait 10
+wait 40
+tap A
+wait 24
+tap A
+wait 6
 hold RIGHT+DOWN
 wait 26
 hold A+RIGHT+DOWN

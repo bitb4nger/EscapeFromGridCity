@@ -18,7 +18,7 @@ constexpr int FOV   = 26;           // half the cone, in 1/256 turns (about 37 d
 constexpr int ALERT_FRAMES   = 300; // evasion timer
 constexpr int CAUTION_FRAMES = 150;
 
-enum Screen : uint8_t { TITLE, SELECT, PLAY, PAUSE, ITEMS, CLEAR, CAUGHT };
+enum Screen : uint8_t { TITLE, SELECT, PLAY, PAUSE, ITEMS, CLEAR, CAUGHT, COMMS, ENDING };
 enum Level  : uint8_t { HIDDEN, CAUTION, ALERT };
 enum GState : uint8_t { PATROL, LOOK, INVESTIGATE, CHASE, KO };
 
@@ -42,12 +42,12 @@ struct Player {
 };
 
 // What kind of enemy (RoomDef's GuardDef.n, top four bits).
-enum GuardType : uint8_t { GT_GUARD, GT_DRONE, GT_DOG, GT_HEAVY, GT_SNIPER };
+enum GuardType : uint8_t { GT_GUARD, GT_DRONE, GT_DOG, GT_HEAVY, GT_SNIPER, GT_BOSS };
 
 // How far and how wide each kind sees (world units; half the cone in 1/256 turns).
 inline void guardSight(uint8_t type, int &range, int &fov) {
-    static const int16_t R[5] = { VIEW, 640, 704, VIEW, 1792 };
-    static const uint8_t F[5] = { FOV, 64, FOV, FOV, 8 };
+    static const int16_t R[6] = { VIEW, 640, 704, VIEW, 1792, 1280 };
+    static const uint8_t F[6] = { FOV, 64, FOV, FOV, 8, 18 };
     range = R[type]; fov = F[type];
 }
 
@@ -113,6 +113,7 @@ extern State S;
 
 void loadMap(const char *map);      // heights only (the title screen)
 void loadRoom(uint8_t idx);
+void debugWin();                    // debug builds only (unreferenced in release)
 void tick(uint8_t held, uint8_t pressed, uint8_t released);   // one PLAY frame
 // Where the pistol's laser ends: the first wall or guard (hit: its index, or -1).
 void aimRay(int &ex, int &ey, int &hit);

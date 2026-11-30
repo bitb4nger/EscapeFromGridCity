@@ -3,6 +3,8 @@ wait 10
 tap A
 wait 10
 tap A
+wait 4
+tap START
 wait 15
 snap start
 hold RIGHT

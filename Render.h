@@ -12,7 +12,8 @@ void renderPause();
 void renderItems();
 void renderCaught(uint32_t frame);
 void renderClear(uint8_t best, int8_t log, bool crystal);   // log: the data log it unlocked, or -1
-void renderLog(uint8_t idx, uint32_t t);    // a data log, typed out over t frames
+void renderLog(uint8_t idx, uint32_t t);
+void renderComms(uint8_t who, const char *text, int len, uint32_t t, int8_t choice);   // a radio call page    // a data log, typed out over t frames
 void renderSelect(uint8_t sel, const uint8_t *best, uint32_t frame, uint8_t district, bool harbour);
 void districtPalette(uint8_t d);     // a district's wall colours (Null Harbor's are amber)
 uint16_t districtGrid(uint8_t d);   // its floor grid colour, for the alert to restore

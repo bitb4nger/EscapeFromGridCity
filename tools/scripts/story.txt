@@ -1,0 +1,83 @@
+# v0.5 stage 3: radio calls, the Archivist, the ending.
+tap A
+wait 4
+say C 23
+say X 10
+# Hale before VR-01, Echo before VR-03.
+say V 0
+wait 60
+snap call_hale
+tap A
+wait 4
+say G
+say V 2
+wait 60
+snap call_echo
+tap START
+wait 4
+say G
+# The Archivist reads you (run with a card).
+say V 23
+wait 50
+snap boss_read1
+tap A
+wait 70
+snap boss_read2
+tap A
+wait 70
+snap boss_read3
+tap A
+wait 70
+snap boss_read4
+tap A
+wait 40
+snap boss_read5
+tap A
+wait 4
+say G
+snap boss_fight
+# A dart without chaff: he dodges. (From row 3, a clear line to him.)
+say W 1 3
+hold RIGHT+DOWN
+wait 2
+release
+say E 2
+hold B
+wait 3
+release
+wait 4
+say G
+snap boss_dodge
+# With chaff it lands (parked in line on row 3).
+say U 0 4 3 0
+say E 5
+tap B
+wait 2
+say E 2
+hold B
+wait 3
+release
+wait 4
+say G
+snap boss_hit
+# The win, then the ending: every crystal, so the question.
+say Z
+wait 6
+say G
+snap boss_down
+tap A
+wait 70
+snap end_echo
+tap A
+wait 70
+snap end_ask
+tap RIGHT
+wait 2
+snap end_yes
+tap A
+wait 70
+snap end_free
+say Y
+tap A
+wait 6
+say G

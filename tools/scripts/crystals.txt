@@ -61,6 +61,8 @@ tap DOWN
 wait 10
 snap map_vr00
 tap A
+wait 4
+tap START
 wait 12
 snap vr00
 say W 7 1

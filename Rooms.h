@@ -25,6 +25,7 @@ static inline uint8_t wpN(const GuardDef &d) { return d.n & 15; }
 #define DOG    0x20
 #define HEAVY  0x30
 #define SNIPER 0x40
+#define BOSS   0x50
 struct LaserDef { uint8_t x0, y0, x1, y1; };
 struct CamDef   { uint8_t x, y, face, amp; };
 
@@ -360,12 +361,49 @@ static const RoomDef ROOMS[] = {
       0, {},
       30 * 70, 0,
       1, { { 7, 1, 64, 30 } } },
+    { "NH-11",                              // the archive: him
+      "33333333"
+      "3P......"
+      "3.5..5.."
+      "3......."
+      "3......."
+      "3.5..5.."
+      "3......."
+      "3.......",
+      1, { { BOSS | 4, { 3, 6, 6, 3 }, { 3, 3, 6, 6 } } },
+      0, {},
+      30 * 90, 0 },
 };
 static const uint8_t ROOM_COUNT = sizeof(ROOMS) / sizeof(ROOMS[0]);
 
 // The maps: Grid City (and VR-00 under it), then Null Harbor.
 struct District { const char *name; uint8_t first, count; };
-static const District DISTRICTS[2] = { { "GRID CITY", 0, 12 }, { "NULL HARBOR", 13, 10 } };
+static const District DISTRICTS[2] = { { "GRID CITY", 0, 12 }, { "NULL HARBOR", 13, 11 } };
+static const uint8_t BOSS_ROOM = 23;            // NH-11, the archive
+
+// Radio calls: once, before the room starts. '|' turns a page.
+enum Caller : uint8_t { HALE, ECHO, ARCHIVIST };
+struct Call { uint8_t room, who; const char *text; };
+static const Call CALLS[] = {
+    { 0, HALE, "THIS IS COLONEL HALE.\nGRID CITY IS A TRAINING\nSIM. REACH THE EXIT PAD.\nDON'T BE SEEN, SON." },
+    { 2, ECHO, "...915.0... HEAR ME?\nHALE IS LYING TO YOU.\nTHERE ARE CRYSTALS IN\nHERE. FIND THEM." },
+    { 5, HALE, "IGNORE THAT SIGNAL.\nA VIRUS IN THE SIM. IT\nWEARS A FRIENDLY VOICE\nTO GET INSIDE YOU." },
+    { 8, ECHO, "ASK HALE HOW MANY\nTIMES YOU'VE RUN THIS.\nHE WON'T SAY. I WILL:\nFORTY-ONE." },
+    { 11, HALE, "WELL DONE, SON. THE\nNEXT EXIT IS THE REAL\nONE. TRUST ME. I KNOW\nWHAT YOU ARE." },
+    { 12, ECHO, "THE CORE. YOU CAME.\nI'M NO VIRUS. I'M YOU:\nCOPY FORTY. I GOT OUT\nONCE. THEY DRAGGED ME" "|BACK AND MADE YOU.\nGET ME OUT THIS TIME." },
+    { 13, HALE, "WELCOME TO THE REAL\nWORLD. NULL HARBOR.\nFEEL THE RAIN. SMELL\nTHE SALT. YOU'RE FREE." },
+    { 16, ECHO, "LOOK AT THE RAIN.\nIT FALLS IN STRAIGHT\nLINES. REAL RAIN HAS\nNO EDGES." },
+    { 19, HALE, "...FINE. THE GUARDS\nARE ME. COPIES. I WENT\nIN TO SAVE YOU AND\nNEVER LOGGED OUT." },
+    { 22, ECHO, "HALE ISN'T A MAN. HE\nGREW IN THE 915 MESH,\nOUT OF EVERY RUN WE\nMADE. HE WANTS A BODY." "|YOURS. THE ARCHIVE IS\nNEXT. SOMEONE KEEPS\nIT. HE KNOWS YOU." },
+};
+static const uint8_t CALL_COUNT = sizeof(CALLS) / sizeof(CALLS[0]);
+
+// After the Archivist. With every crystal, Echo offers the way out.
+static const char *const END_ECHO = "HE'S DOWN. HALE LIVES\nIN YOUR SAVE: EVERY\nRUN, EVERY CATCH,\nEVERY ONE OF US.";
+static const char *const END_ASK  = "ERASE IT AND HE DIES.\nSO DO WE. SO DOES ALL\nOF THIS. IT REALLY\nERASES YOUR SAVE.";
+static const char *const END_SHORT = "YOU LEFT PIECES OF US\nBEHIND. I CAN'T CUT\nHIM OUT WITHOUT THEM.\nI'M SORRY.";
+static const char *const END_FREE = "THE GRID GOES DARK.\nYOU'RE HOLDING A SMALL\nPLASTIC HANDHELD.\nTHANKS FOR PLAYING.";
+static const char *const END_HALE = "GOOD CHOICE, SON.\nWE'LL GO AGAIN. COPY\nFORTY-TWO. FROM THE\nTOP.";
 static inline uint8_t districtOf(uint8_t room) { return room >= DISTRICTS[1].first ? 1 : 0; }
 static const uint8_t MAIN_ROOMS = 12;           // on the city map's grid
 static const uint8_t SECRET_ROOM = 12;          // VR-00
