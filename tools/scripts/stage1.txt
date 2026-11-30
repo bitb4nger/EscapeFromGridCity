@@ -1,0 +1,54 @@
+# v0.5 stage 1: the card's games, save counts, chaff, camo.
+wait 2
+say Y
+tap A
+wait 4
+# Chaff in VR-09: the camera corridor, cameras and lasers jammed.
+say C 12
+say R 8
+wait 10
+snap vr09_cam
+say W 3 3
+wait 4
+say G
+tap B
+wait 6
+snap chaff
+say G
+wait 20
+say W 5 3
+wait 4
+say G
+snap chaff_walk
+# Lasers jammed (VR-08).
+say R 11
+wait 4
+say E 5
+tap B
+wait 2
+say W 2 5
+wait 4
+say G
+snap chaff_laser
+# Camo: all seven crystals.
+say X 7
+say R 0
+wait 4
+tap SELECT
+wait 4
+snap camo_menu
+tap SELECT
+wait 2
+say E 6
+say U 0 4 1 0
+say W 6 1
+wait 20
+say G
+snap camo_still
+# Caught once, for the counts.
+say R 4
+wait 2
+say W 3 4
+say U 0 2 4 0
+wait 60
+say Y

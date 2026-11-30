@@ -152,7 +152,7 @@ static const RoomDef ROOMS[] = {
       "3......E",
       1, { { 3, { 7, 7, 1 }, { 1, 7, 7 } } },
       0, {},
-      30 * 50, 0,
+      30 * 50, 5,                           // hands out the chaff
       1, { { 1, 3, 0, 40 } } },
     { "VR-10",                              // two sentries watching each other
       "33333333"

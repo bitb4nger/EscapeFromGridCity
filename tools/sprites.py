@@ -334,6 +334,24 @@ offfhfffo
 offfhfffo
 ooooooooo
 """
+S["I_CHAFF"] = """
+...h.h...
+..h.o.h..
+...ooo...
+..offfo..
+..ofafo..
+..ooooo..
+.........
+"""
+S["I_CAMO"] = """
+...o.o...
+..o...o..
+.o.o.o.o.
+..o...o..
+.o.o.o.o.
+..o...o..
+...o.o...
+"""
 S["I_DECOY"] = """
 ....o....
 ....o.a..
@@ -434,7 +452,7 @@ def big_rows(name):
 ORDER = ["P_FRONT", "P_FRONT_W1", "P_FRONT_W2", "P_BACK", "P_BACK_W1", "P_BACK_W2",
          "P_CROUCH", "P_CROUCH_B",
          "G_FRONT", "G_FRONT_W1", "G_FRONT_W2", "G_BACK", "G_BACK_W1", "G_BACK_W2", "G_KO",
-         "BOX", "DECOY", "I_HANDS", "I_KNIFE", "I_PISTOL", "I_BOX", "I_DECOY"]
+         "BOX", "DECOY", "I_HANDS", "I_KNIFE", "I_PISTOL", "I_BOX", "I_DECOY", "I_CHAFF", "I_CAMO"]
 ROLE = {".": 0, "o": 1, "f": 2, "h": 3, "a": 4,
         "m": 2, "v": 3, "b": 4, "d": 5, "k": 6, "w": 7, "r": 8, "g": 9, "G": 10}
 

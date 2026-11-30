@@ -46,7 +46,8 @@ static const uint8_t REMAP_P[5] = { 0, C_PLAYER, C_PLAYER_DK, C_WHITE, C_PLAYER 
 static const uint8_t REMAP_G[5] = { 0, C_GUARD, C_GUARD_DK, C_YELLOW, C_GRAY };
 static const uint8_t REMAP_BOX[5] = { 0, C_PLAYER, C_PLAYER_DK, C_LEFT, C_PLAYER };
 static const uint8_t REMAP_ICON[5] = { 0, C_WHITE, C_GRAY, C_EDGE, C_ALERT };
-static const uint8_t *const ICONS[IT_COUNT] = { SPR_I_HANDS, SPR_I_KNIFE, SPR_I_PISTOL, SPR_I_BOX, SPR_I_DECOY };
+static const uint8_t *const ICONS[IT_COUNT] = { SPR_I_HANDS, SPR_I_KNIFE, SPR_I_PISTOL, SPR_I_BOX, SPR_I_DECOY,
+                                                SPR_I_CHAFF, SPR_I_CAMO };
 
 // The 2x sheet's colours: roles 5 shade, 6 dark detail, 7 white, 8 laser,
 // 9 and 10 the box's feet.
@@ -268,7 +269,7 @@ static void lasers(uint32_t frame) {
         x0 -= ex; y0 -= ey; x1 += ex; y1 += ey;
         gfx_line(SX(x0, y0), SY(x0, y0), SX(x0, y0), SY(x0, y0, 8), C_GRAY);
         gfx_line(SX(x1, y1), SY(x1, y1), SX(x1, y1), SY(x1, y1, 8), C_GRAY);
-        if ((frame & 7) != 0) {
+        if ((frame & 7) != 0 && !S.chaffTimer) {               // chaff jams them
             gfx_line(SX(x0, y0), SY(x0, y0, 7), SX(x1, y1), SY(x1, y1, 7), C_ALERT);
             gfx_line(SX(x0, y0), SY(x0, y0, 6), SX(x1, y1), SY(x1, y1, 6), C_GUARD);
         }
@@ -294,7 +295,7 @@ static void cones() {
         cone(g.x, g.y, g.face, FOV, VIEW, c);
         fan(g.x, g.y, c, g.st == CHASE ? C_ALERT : C_YELLOW);
     }
-    for (int i = 0; i < S.nc; i++) {
+    for (int i = 0; i < S.nc && !S.chaffTimer; i++) {      // chaff: no camera sees anything
         Cone c;
         cone(S.camX[i], S.camY[i], S.camFace[i], CAM_FOV, CAM_VIEW, c);
         fan(S.camX[i], S.camY[i], c, S.camSees[i] ? C_ALERT : C_PURPLE);
@@ -312,7 +313,22 @@ static void cameras(uint32_t frame) {
         gfx_line(x, y - zs(3), x, y + zs(3), C_GRAY);         // the bracket
         gfx_fillRect(x - r, y - r, 2 * r + 1, 2 * r, C_PURPLE);
         gfx_rect(x - r, y - r, 2 * r + 1, 2 * r, C_WHITE);
-        gfx_pixel(lx, ly, S.camSees[i] && (frame & 4) ? C_ALERT : C_WHITE);
+        if (S.chaffTimer) {                                     // jammed: static on the housing
+            uint32_t h = (frame * 2654435761u) ^ (i * 40503u);
+            gfx_pixel(x - r + (h & 3), y - r + ((h >> 2) & 1), C_WHITE);
+            gfx_pixel(x + r - ((h >> 4) & 3), y + ((h >> 6) & 1) - 1, C_GRAY);
+        } else gfx_pixel(lx, ly, S.camSees[i] && (frame & 4) ? C_ALERT : C_WHITE);
+    }
+}
+
+// Chaff in the air: silver flecks drifting down over the room.
+static void chaff(uint32_t frame) {
+    if (!S.chaffTimer) return;
+    int n = S.chaffTimer > 30 ? 28 : S.chaffTimer;          // it thins out at the end
+    for (int i = 0; i < n; i++) {
+        uint32_t h = (uint32_t)i * 2654435761u;
+        int x = (int)(h % 128), y = 8 + (int)(((h >> 8) % 112 + frame * (1 + (i & 1))) % 112);
+        gfx_pixel(x, y, ((i + frame) & 3) ? C_GRAY : C_WHITE);
     }
 }
 
@@ -321,6 +337,8 @@ static void drawPlayer(bool xray) {
     int x = SX(p.x, p.y), y = SY(p.x, p.y);
     bool front, flip;
     view(p.face, front, flip);
+    // Camo working: only a shimmer of your outline, every other pixel.
+    if (S.camo && !S.inBox) xray = true;
     if (!xray) gfx_hline(x - zs(3), y + 1, 2 * zs(3) + 1, C_GRID);   // contact shadow
     int cycle = p.moving ? (p.step >> 2) & 3 : 0;
     if (big()) {
@@ -513,6 +531,7 @@ static void room(uint32_t frame) {
         int x = SX(g.x, g.y), y = SY(g.x, g.y) - (big() ? 30 : 22);
         text35(x - 1, y, g.st == CHASE ? "!" : "?", g.st == CHASE ? C_ALERT : C_YELLOW);
     }
+    chaff(frame);
     edgeArrows(frame);
 }
 
@@ -558,7 +577,7 @@ static void hud() {
     // The equipped item: icon, name, and what's left of it.
     sprite(ICONS[S.equip], 23 + 4, 127, false, REMAP_ICON, false);
     int x = 35 + text35(35, 121, S.carry >= 0 ? "DRAGGING" : itemName(S.equip), S.carry >= 0 ? C_YELLOW : C_WHITE);
-    if (S.equip == IT_PISTOL || S.equip == IT_DECOY) {
+    if (S.equip == IT_PISTOL || S.equip == IT_DECOY || S.equip == IT_CHAFF) {
         b[0] = '0' + S.ammo[S.equip] % 10; b[1] = 0;
         text35(x + 3, 121, b, S.ammo[S.equip] ? C_YELLOW : C_ALERT);
     }
@@ -659,7 +678,7 @@ void renderItems() {
         if (sel) gfx_rect(6, y - 2, 62, 11, C_YELLOW);
         sprite(ICONS[i], 9 + 4, y + 6, false, REMAP_ICON, false);
         int x = 21 + text35(21, y + 1, itemName(i), sel ? C_YELLOW : C_WHITE);
-        if (i == IT_PISTOL || i == IT_DECOY) {
+        if (i == IT_PISTOL || i == IT_DECOY || i == IT_CHAFF) {
             char b[2] = { (char)('0' + S.ammo[i] % 10), 0 };
             text35(x + 4, y + 1, b, S.ammo[i] ? C_YELLOW : C_ALERT);
         }

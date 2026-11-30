@@ -13,6 +13,8 @@
 #include "config.h"
 #include "Game.h"
 #include "Render.h"
+#include "CardScan.h"
+#include <Fat.h>                    // CHSd: the card (CardScan.cpp); here too, so the simulator brings its pretend card
 #include "Rooms.h"
 #include <stdio.h>
 
@@ -35,26 +37,29 @@ AUDIO_STEPS(S_SHOT)   = { AUDIO_STEP(3000, 600, 50) };
 AUDIO_STEPS(S_SWISH)  = { AUDIO_STEP(2500, 4500, 40) };
 AUDIO_STEPS(S_PLACE)  = { AUDIO_STEP(900, 0, 30), AUDIO_STEP(1400, 0, 30) };
 AUDIO_STEPS(S_MENU)   = { AUDIO_STEP(2200, 0, 15) };
+AUDIO_STEPS(S_CHAFF) = { AUDIO_STEP(900, 0, 20), AUDIO_STEP(1500, 0, 20), AUDIO_STEP(700, 0, 20),
+                         AUDIO_STEP(1800, 0, 20), AUDIO_STEP(1100, 0, 40) };
 AUDIO_STEPS(S_CRYSTAL) = { AUDIO_STEP(2000, 0, 30), AUDIO_STEP(2600, 0, 30), AUDIO_STEP(3200, 0, 30),
                            AUDIO_STEP(4000, 0, 70) };
 
 enum Sfx : uint8_t { FX_ALERT, FX_CARD, FX_KO, FX_CAUGHT, FX_CLEAR, FX_HUH, FX_LOCKED, FX_BEEP, FX_SELECT,
-                    FX_SHOT, FX_SWISH, FX_PLACE, FX_MENU, FX_CRYSTAL };
+                    FX_SHOT, FX_SWISH, FX_PLACE, FX_MENU, FX_CRYSTAL, FX_CHAFF };
 const audio::Effect SOUNDS[] = {
     AUDIO_EFFECT(S_ALERT, 6), AUDIO_EFFECT(S_CARD, 4), AUDIO_EFFECT(S_KO, 4),
     AUDIO_EFFECT(S_CAUGHT, 8), AUDIO_EFFECT(S_CLEAR, 7), AUDIO_EFFECT(S_HUH, 3),
     AUDIO_EFFECT(S_LOCKED, 3), AUDIO_EFFECT(S_BEEP, 1 | audio::SOFT), AUDIO_EFFECT(S_SELECT, 2),
     AUDIO_EFFECT(S_SHOT, 5), AUDIO_EFFECT(S_SWISH, 3), AUDIO_EFFECT(S_PLACE, 3), AUDIO_EFFECT(S_MENU, 1),
-    AUDIO_EFFECT(S_CRYSTAL, 4),
+    AUDIO_EFFECT(S_CRYSTAL, 4), AUDIO_EFFECT(S_CHAFF, 3),
 };
 
 static void playSounds(uint16_t bits) {
     // The most important first: one effect sounds at a time.
-    static const uint16_t ORDER[12][2] = {
+    static const uint16_t ORDER[13][2] = {
         { SND_CAUGHT, FX_CAUGHT }, { SND_CLEAR, FX_CLEAR }, { SND_ALERT, FX_ALERT }, { SND_KO, FX_KO },
         { SND_SHOT, FX_SHOT }, { SND_SWISH, FX_SWISH }, { SND_CRYSTAL, FX_CRYSTAL }, { SND_CARD, FX_CARD },
-        { SND_HUH, FX_HUH }, { SND_PLACE, FX_PLACE }, { SND_LOCKED, FX_LOCKED }, { SND_BEEP, FX_BEEP } };
-    for (uint8_t i = 0; i < 12; i++)
+        { SND_HUH, FX_HUH }, { SND_PLACE, FX_PLACE }, { SND_LOCKED, FX_LOCKED }, { SND_BEEP, FX_BEEP },
+        { SND_CHAFF, FX_CHAFF } };
+    for (uint8_t i = 0; i < 13; i++)
         if (bits & ORDER[i][0]) { audio::sfx(ORDER[i][1]); return; }
 }
 
@@ -63,8 +68,17 @@ static void playSounds(uint16_t bits) {
 // cleared); the top bit is set once you have got out with its data crystal.
 // (v0.3 saves load unchanged: their top bits are clear.)
 
-struct SaveData { uint8_t best[MAX_ROOMS]; };
+// Version 3 grew from 16 rooms to 32 and keeps a few counts for someone
+// who likes to know things about you. A version 2 save is copied in.
+struct SaveData {
+    uint8_t  best[MAX_ROOMS];
+    uint16_t catches;               // times caught, ever
+    uint16_t kos;                   // guards knocked out, ever
+    uint16_t clears;                // rooms cleared, ever
+    uint16_t spare;
+};
 static const uint8_t CRYSTAL_BIT = 0x80;
+static const uint8_t SAVE_VERSION = 3;
 static const uint32_t MAGIC = save::magic("EGCY");
 static SaveData saved;
 static bool dirty;
@@ -115,6 +129,7 @@ static void startRoom(uint8_t r) {
     S.screen = PLAY;
     loadRoom(r);
     if (saved.best[r] & CRYSTAL_BIT) S.crystX = 0xFF;     // already yours
+    if (secretOpen()) S.items |= 1 << IT_CAMO;            // every crystal: the camo
     cameraReset();
     lastLevel = 0xFF;
     logIdx = -1; logShow = false;
@@ -166,6 +181,18 @@ static bool debugHook(char cmd, const char *args) {
         for (int i = 0; i < MAX_ROOMS; i++) saved.best[i] = i < n ? 3 : 0;
         return true;
     }
+    case 'E': {                         // E n: equip item n, if it's held
+        int n = dbg::parseNum(args, 10);
+        if (n >= 0 && n < IT_COUNT && (S.items & (1 << n))) S.equip = (uint8_t)n;
+        return true;
+    }
+    case 'Y': {                         // Y: the SD card's games and the save's counts
+        char b[64];
+        snprintf(b, sizeof b, "card=%d caught=%u kos=%u clears=%u", cardCount(), saved.catches, saved.kos, saved.clears);
+        dbg::print(b); dbg::print("\n");
+        for (uint8_t i = 0; i < cardCount(); i++) { dbg::print(cardTitle(i)); dbg::print("\n"); }
+        return true;
+    }
     case 'X': {                         // X n: hold the data crystals of the first n crystal rooms
         int n = dbg::parseNum(args, 10);
         for (int i = 0; i < MAIN_ROOMS; i++) {
@@ -186,7 +213,12 @@ void setup() {
     pal::init(PALETTE);
     pal::setCycling(false);           // slots 14 and 15 are ordinary colours here
     audio::begin(SOUNDS, sizeof(SOUNDS) / sizeof(SOUNDS[0]));
-    save::load(MAGIC, 2, saved);
+    if (!save::load(MAGIC, SAVE_VERSION, saved)) {
+        const uint8_t *old = (const uint8_t *)save::read(MAGIC, 2, 16);    // v0.3 - v0.42
+        if (old) { memcpy(saved.best, old, 16); dirty = true; }
+    }
+    gfx_wait();
+    cardScan();                       // before the first flush: the card shares the panel's bus
     chgame.setFrameRate(EGC_FPS);
     toTitle();
 #if CHGAME_DEBUG
@@ -232,6 +264,12 @@ void loop() {
         tick(held, hit, let);
         cameraTick();
         playSounds(S.snd);
+        if (S.screen == CAUGHT || S.screen == CLEAR) {
+            if (saved.kos < 60000) saved.kos += S.kos;
+            if (S.screen == CAUGHT && saved.catches < 60000) saved.catches++;
+            if (S.screen == CLEAR && saved.clears < 60000) saved.clears++;
+            dirty = true;
+        }
         if (S.screen == CLEAR) {
             prevBest = rankOf(S.room);
             if (S.rank > prevBest) { saved.best[S.room] = (saved.best[S.room] & CRYSTAL_BIT) | S.rank; dirty = true; }
@@ -287,7 +325,7 @@ void loop() {
 
     gfx_wait();
     dbg::markRenderStart();
-    if (dirty) dirty = !save::store(MAGIC, 2, saved);
+    if (dirty) dirty = !save::store(MAGIC, SAVE_VERSION, saved);
     pal::commit();
     switch (S.screen) {
     case TITLE:  renderTitle(f); break;

@@ -15,6 +15,7 @@ static const int GR = 60;           // guard radius
 static const int WALK = 20, SNEAK = 9;
 static const int PATROL_SPD = 9, CHASE_SPD = 17;
 static const int CATCH = 110;       // a chasing guard this close has you
+static const int CHAFF_FRAMES = 150;   // 5 s of jammed cameras and lasers
 static const int GRAB  = 200;
 static const int KNIFE_REACH = 240;       // takedown reach
 
@@ -203,9 +204,12 @@ void loadRoom(uint8_t idx) {
     for (int i = 0; i <= idx; i++) if (ROOMS[i].item) S.items |= 1 << ROOMS[i].item;
     S.ammo[IT_PISTOL] = 3;
     S.ammo[IT_DECOY] = 2;
+    S.ammo[IT_CHAFF] = 2;
+    S.chaffTimer = 0; S.camo = false;
     S.equip = IT_HANDS;
     if (r.item) {
-        static const char *const NEW[IT_COUNT] = { "", "NEW: KNIFE", "NEW: PISTOL", "NEW: BOX", "NEW: DECOY" };
+        static const char *const NEW[IT_COUNT] = { "", "NEW: KNIFE", "NEW: PISTOL", "NEW: BOX", "NEW: DECOY",
+                                                   "NEW: CHAFF", "NEW: CAMO" };
         S.msg = NEW[r.item]; S.msgTimer = 90;
         S.equip = r.item;
     }
@@ -214,7 +218,7 @@ void loadRoom(uint8_t idx) {
 static void say(const char *m) { S.msg = m; S.msgTimer = 45; }
 
 const char *itemName(uint8_t it) {
-    static const char *const N[IT_COUNT] = { "HANDS", "KNIFE", "PISTOL", "BOX", "DECOY" };
+    static const char *const N[IT_COUNT] = { "HANDS", "KNIFE", "PISTOL", "BOX", "DECOY", "CHAFF", "CAMO" };
     return N[it < IT_COUNT ? it : 0];
 }
 
@@ -234,7 +238,12 @@ static void raiseAlert() {
 }
 
 static bool inView(const Guard &g, int x, int y);
-static bool seesPlayer(const Guard &g) { return inView(g, S.p.x, S.p.y); }
+// Active camo: a guard sees you only from close up.
+static const int CAMO_VIEW = 300;
+static bool seesPlayer(const Guard &g) {
+    if (S.camo && dist2(S.p.x - g.x, S.p.y - g.y) > (int32_t)CAMO_VIEW * CAMO_VIEW) return false;
+    return inView(g, S.p.x, S.p.y);
+}
 
 static bool inLaser(int i) {
     int tx = S.p.x >> 8, ty = S.p.y >> 8;
@@ -488,6 +497,13 @@ static void useItem(uint8_t pressed, uint8_t released, uint8_t held) {
     case IT_HANDS:  if ((pressed & 2) && (S.carry >= 0 || !takedown())) grabBody(); break;
     case IT_KNIFE:  if (pressed & 2) knife(); break;
     case IT_BOX:    if (pressed & 2) { S.inBox = !S.inBox; S.snd |= SND_PLACE; } break;
+    case IT_CHAFF:
+        if ((pressed & 2) && S.ammo[IT_CHAFF]) {
+            S.ammo[IT_CHAFF]--;
+            S.chaffTimer = CHAFF_FRAMES;
+            S.snd |= SND_CHAFF; say("CHAFF");
+        } else if (pressed & 2) { say("NO CHAFF"); S.snd |= SND_LOCKED; }
+        break;
     case IT_DECOY:
         if ((pressed & 2) && S.ammo[IT_DECOY]) {
             S.ammo[IT_DECOY]--;
@@ -535,12 +551,17 @@ void tick(uint8_t held, uint8_t pressed, uint8_t released) {
     useItem(pressed, released, held);          // B uses what's equipped
     dragBody();
 
-    // Cameras sweep; one that sees you sounds the alert. A box fools them.
+    // Camo works while you keep still or sneak; walking or running shows you.
+    S.camo = S.equip == IT_CAMO && (!S.p.moving || S.p.crouch);
+    if (S.chaffTimer) S.chaffTimer--;
+
+    // Cameras sweep; one that sees you sounds the alert. A box or camo fools
+    // them; chaff blinds them.
     for (int i = 0; i < S.nc; i++) {
         const CamDef &d = ROOMS[S.room].cams[i];
         S.camFace[i] = (uint8_t)(d.face + fx::isin((int)(S.frames * 2)) * d.amp / 256);
         int dx = S.p.x - S.camX[i], dy = S.p.y - S.camY[i];
-        S.camSees[i] = !S.inBox && dist2(dx, dy) < (int32_t)CAM_VIEW * CAM_VIEW &&
+        S.camSees[i] = !S.inBox && !S.camo && !S.chaffTimer && dist2(dx, dy) < (int32_t)CAM_VIEW * CAM_VIEW &&
                        angleDiff(iatan2(dy, dx), S.camFace[i]) <= CAM_FOV &&
                        clear(S.camX[i], S.camY[i], S.p.x, S.p.y);
         if (S.camSees[i]) raiseAlert();
@@ -564,7 +585,7 @@ void tick(uint8_t held, uint8_t pressed, uint8_t released) {
 
     // Lasers: at standing height, so crouching passes under.
     for (int i = 0; i < S.nl; i++)
-        if (!S.p.crouch && !S.inBox && inLaser(i)) raiseAlert();
+        if (!S.p.crouch && !S.inBox && !S.chaffTimer && inLaser(i)) raiseAlert();
 
     for (int i = 0; i < S.ng; i++) {
         guardThink(S.g[i]);

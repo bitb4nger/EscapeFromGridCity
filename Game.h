@@ -11,7 +11,7 @@ constexpr int MAXL  = 2;
 constexpr int MAXC  = 2;            // cameras
 constexpr int CAM_VIEW = 1152;      // 4.5 tiles
 constexpr int CAM_FOV  = 16;
-constexpr int MAX_ROOMS = 16;
+constexpr int MAX_ROOMS = 32;
 constexpr int RAYS  = 9;            // rays in a vision cone
 constexpr int VIEW  = 896;          // sight range: 3.5 tiles
 constexpr int FOV   = 26;           // half the cone, in 1/256 turns (about 37 degrees)
@@ -23,7 +23,7 @@ enum Level  : uint8_t { HIDDEN, CAUTION, ALERT };
 enum GState : uint8_t { PATROL, LOOK, INVESTIGATE, CHASE, KO };
 
 // What B does. The first four rooms after VR-02 hand them out one by one.
-enum Item : uint8_t { IT_HANDS, IT_KNIFE, IT_PISTOL, IT_BOX, IT_DECOY, IT_COUNT };
+enum Item : uint8_t { IT_HANDS, IT_KNIFE, IT_PISTOL, IT_BOX, IT_DECOY, IT_CHAFF, IT_CAMO, IT_COUNT };
 constexpr int AIM_RANGE  = 1536;    // pistol: 6 tiles
 constexpr int DECOY_FRAMES = 240;
 constexpr int DECOY_PULL = 896;     // guards this close go and look
@@ -31,7 +31,7 @@ constexpr int DECOY_PULL = 896;     // guards this close go and look
 // Sounds the rules ask for this tick (bits).
 enum : uint16_t { SND_ALERT = 1, SND_CARD = 2, SND_KO = 4, SND_CAUGHT = 8, SND_CLEAR = 16,
                  SND_HUH = 32, SND_LOCKED = 64, SND_BEEP = 128,
-                 SND_SHOT = 256, SND_SWISH = 512, SND_PLACE = 1024, SND_CRYSTAL = 2048 };
+                 SND_SHOT = 256, SND_SWISH = 512, SND_PLACE = 1024, SND_CRYSTAL = 2048, SND_CHAFF = 4096 };
 
 struct Player {
     int16_t x, y;
@@ -60,6 +60,8 @@ struct State {
     uint8_t h[N][N];                // heights, [y][x]
     uint8_t cardX, cardY, exitX, exitY;
     bool    hasCard, onExit;
+    uint8_t chaffTimer;             // frames left of chaff: cameras and lasers are jammed
+    bool    camo;                   // the camo is working (equipped, and still or sneaking)
     uint8_t crystX, crystY;         // the room's data crystal (0xFF: none here)
     bool    hasCrystal;             // carrying it (it's yours once you're out)
     Player  p;
