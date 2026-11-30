@@ -82,6 +82,11 @@ static const uint8_t SAVE_VERSION = 3;
 static const uint32_t MAGIC = save::magic("EGCY");
 static SaveData saved;
 static bool dirty;
+// Save diagnostics, on the title screen: where the save came from at
+// power-on (0 nothing, 2 a v0.3-v0.42 save copied in, 3 this format) and
+// whether a write to flash ever failed.
+static uint8_t saveFrom;
+static bool saveFailed;
 
 // ---------------------------------------------------------------------------
 
@@ -297,6 +302,14 @@ static bool debugHook(char cmd, const char *args) {
         if (n >= 0 && n < IT_COUNT && (S.items & (1 << n))) S.equip = (uint8_t)n;
         return true;
     }
+    case 'O': {                          // O: forget the save in RAM and load it again, as a power-on does
+        memset(&saved, 0, sizeof saved);
+        char b[48];
+        bool ok = save::load(MAGIC, SAVE_VERSION, saved);
+        snprintf(b, sizeof b, "reload=%d best=%d,%d,%d,%d clears=%u", ok, saved.best[0], saved.best[1], saved.best[2], saved.best[3], saved.clears);
+        dbg::print(b); dbg::print("\n");
+        return true;
+    }
     case 'Y': {                         // Y: the SD card's games and the save's counts
         char b[64];
         snprintf(b, sizeof b, "card=%d caught=%u kos=%u clears=%u", cardCount(), saved.catches, saved.kos, saved.clears);
@@ -324,9 +337,10 @@ void setup() {
     pal::init(PALETTE);
     pal::setCycling(false);           // slots 14 and 15 are ordinary colours here
     audio::begin(SOUNDS, sizeof(SOUNDS) / sizeof(SOUNDS[0]));
-    if (!save::load(MAGIC, SAVE_VERSION, saved)) {
+    if (save::load(MAGIC, SAVE_VERSION, saved)) saveFrom = 3;
+    else {
         const uint8_t *old = (const uint8_t *)save::read(MAGIC, 2, 16);    // v0.3 - v0.42
-        if (old) { memcpy(saved.best, old, 16); dirty = true; }
+        if (old) { memcpy(saved.best, old, 16); dirty = true; saveFrom = 2; }
     }
     gfx_wait();
     cardScan();                       // before the first flush: the card shares the panel's bus
@@ -471,10 +485,21 @@ void loop() {
 
     gfx_wait();
     dbg::markRenderStart();
-    if (dirty) dirty = !save::store(MAGIC, SAVE_VERSION, saved);
+    if (dirty) { dirty = !save::store(MAGIC, SAVE_VERSION, saved); if (dirty) saveFailed = true; }
     pal::commit();
     switch (S.screen) {
-    case TITLE:  renderTitle(f); break;
+    case TITLE: {
+        renderTitle(f);
+        // SAVE 3 05: loaded this format, five rooms cleared. OFF: saving is
+        // switched off (image too big); FAIL: a write didn't stick.
+        char b[16] = "SAVE 0 00";
+        uint8_t n = 0;
+        for (uint8_t i = 0; i < ROOM_COUNT; i++) if (rankOf(i)) n++;
+        b[5] = '0' + saveFrom; b[7] = '0' + n / 10; b[8] = '0' + n % 10;
+        bool bad = saveFailed || !save::available();
+        text35(2, 112, saveFailed ? "SAVE FAIL" : bad ? "SAVE OFF" : b, bad ? C_ALERT : C_GRAY);
+        break;
+    }
     case SELECT: renderSelect(mapSel, saved.best, f, district, harbourOpen()); break;
     case PLAY:   renderPlay(f); break;
     case PAUSE:  renderPlay(f); renderPause(); break;

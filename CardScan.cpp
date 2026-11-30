@@ -30,7 +30,7 @@ static bool onEntry(const char *name, const fat::File &f, bool isDir, void *) {
     t[19] = 0;
     for (int i = 0; t[i]; i++) if (t[i] >= 'a' && t[i] <= 'z') t[i] -= 32;
     if (!t[0] || !strncmp(t, "ESCAPE FROM GRID", 16)) return true;   // not this game
-    for (uint8_t i = 0; i < nTitles; i++) if (!strcmp(titles[i], t)) return true;
+    for (uint8_t i = 0; i < nTitles; i++) if (!memcmp(titles[i], t, 20)) return true;   // (zero-padded: memcmp, no strcmp)
     nTitles++;
     return true;
 }

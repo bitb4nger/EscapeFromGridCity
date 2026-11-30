@@ -6,7 +6,7 @@ reach the exit pad, and don't get seen.
 
 ![gameplay](docs/gameplay.gif)
 
-Version 0.5 has twelve rooms (VR-01 to VR-12) on a city map, five items,
+Version 0.51 has twelve rooms (VR-01 to VR-12) on a city map, five items,
 security cameras, and bodies you can drag out of sight. The camera is
 zoomed to 2x and follows you; walls between you and the camera turn into
 dotted wireframes; an alert pulls the camera back to show the whole room.
@@ -130,6 +130,14 @@ The save (version 3) holds a byte per room (best rank, and the crystal
 bit) for up to 32 rooms, and counts of times caught, guards knocked out
 and rooms cleared. A version 2 save (v0.3 to v0.42) is copied in the first
 time v0.43 starts.
+
+The title screen shows the save's state, above PRESS A: `SAVE 3 05`
+(loaded this format at power-on, five rooms cleared), `SAVE 2 ..` (a v0.3
+to v0.42 save copied in), `SAVE 0 ..` (nothing found at power-on),
+`SAVE FAIL` (a write to flash didn't stick) or `SAVE OFF` (the image is too
+big for the save pages). It went in after a save was lost once on a Rev0
+board and couldn't be reproduced; `say O` reloads the save in the
+simulator.
 
 ## The SD card
 
