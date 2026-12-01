@@ -222,7 +222,7 @@ void loadRoom(uint8_t idx) {
     S.ammo[IT_CHAFF] = 2;
     if (S.cardX == 0xFF) S.hasCard = true;          // no keycard here
     if (r.nGuards && (r.guards[0].n >> 4) == GT_BOSS) { S.ammo[IT_PISTOL] = 9; S.ammo[IT_CHAFF] = 4; }
-    S.chaffTimer = 0; S.camo = false;
+    S.chaffTimer = 0; S.camo = CAMO_OFF;
     S.equip = IT_HANDS;
     if (r.item) {
         static const char *const NEW[IT_COUNT] = { "", "NEW: KNIFE", "NEW: PISTOL", "NEW: BOX", "NEW: DECOY",
@@ -256,10 +256,12 @@ static void raiseAlert() {
 }
 
 static bool inView(const Guard &g, int x, int y);
-// Active camo: a guard sees you only from close up.
+// Active camo: a guard sees you only from close up. Standing still, that's
+// everyone; sneaking, only a drone's optics are fooled.
 static const int CAMO_VIEW = 300;
 static bool seesPlayer(const Guard &g) {
-    if (S.camo && dist2(S.p.x - g.x, S.p.y - g.y) > (int32_t)CAMO_VIEW * CAMO_VIEW) return false;
+    bool hidden = S.camo == CAMO_STILL || (S.camo == CAMO_SNEAK && g.type == GT_DRONE);
+    if (hidden && dist2(S.p.x - g.x, S.p.y - g.y) > (int32_t)CAMO_VIEW * CAMO_VIEW) return false;
     return inView(g, S.p.x, S.p.y);
 }
 
@@ -620,8 +622,9 @@ void tick(uint8_t held, uint8_t pressed, uint8_t released) {
     useItem(pressed, released, held);          // B uses what's equipped
     dragBody();
 
-    // Camo works while you keep still or sneak; walking or running shows you.
-    S.camo = S.equip == IT_CAMO && (!S.p.moving || S.p.crouch);
+    // Camo hides you from everyone while you keep still. Sneaking, it still
+    // fools cameras and drones; walking shows you to all of them.
+    S.camo = S.equip != IT_CAMO ? CAMO_OFF : !S.p.moving ? CAMO_STILL : S.p.crouch ? CAMO_SNEAK : CAMO_OFF;
     if (S.chaffTimer) S.chaffTimer--;
 
     // Cameras sweep; one that sees you sounds the alert. A box or camo fools

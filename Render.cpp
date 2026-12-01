@@ -363,8 +363,9 @@ static void drawPlayer(bool xray) {
     int x = SX(p.x, p.y), y = SY(p.x, p.y);
     bool front, flip;
     view(p.face, front, flip);
-    // Camo working: only a shimmer of your outline, every other pixel.
-    if (S.camo && !S.inBox) xray = true;
+    // Camo working: only a shimmer of your outline, every other pixel. Sneaking
+    // (cameras and drones only), it flickers: guards can see you.
+    if (!S.inBox && (S.camo == CAMO_STILL || (S.camo == CAMO_SNEAK && (drawFrame & 4)))) xray = true;
     if (!xray) gfx_hline(x - zs(3), y + 1, 2 * zs(3) + 1, C_GRID);   // contact shadow
     int cycle = p.moving ? (p.step >> 2) & 3 : 0;
     if (big()) {
@@ -470,12 +471,28 @@ static void crystal(int x, int y, int r, int hgt, uint32_t frame, bool dots, boo
     }
 }
 
+// A crystal's shadow on the grid: a flat diamond of purple scanlines that
+// grows as the crystal bobs down. Now and then the signal breaks up: the
+// lines tear sideways over red fringes, and the middle one runs out in cyan.
+static void crystalShadow(int x, int y, int r, uint32_t frame) {
+    uint32_t h = (frame >> 1) * 2654435761u;
+    bool glitch = (h >> 28) < 3;                        // about 3 in 16
+    for (int dy = 1 - r / 2; dy < r / 2; dy += 2) {
+        int a = abs(dy), w = r - 2 * a, sx = x - w;
+        if (glitch) {
+            sx += (int)((h >> ((dy & 7) * 3)) & 3) - 1;
+            gfx_hline(sx - 1, y + dy, 2 * w + 3 + (a > 1 ? 0 : (h >> 4) & 7), a > 1 ? C_ALERT : C_EDGE);
+        }
+        gfx_hline(sx, y + dy, 2 * w + 1, C_PURPLE);
+    }
+}
+
 static void roomCrystal(uint32_t frame, bool xray) {
     if (S.crystX == 0xFF || S.hasCrystal) return;
     int X = S.crystX * TILE + 128, Y = S.crystY * TILE + 128;
     int bob = ((frame >> 3) & 3) == 3 ? 1 : ((frame >> 3) & 3);
     int x = SX(X, Y), y = SY(X, Y, 11 + bob);
-    if (!xray) gfx_hline(x - zs(2), SY(X, Y) + 1, 2 * zs(2) + 1, C_GRID);   // its shadow
+    if (!xray) crystalShadow(x, SY(X, Y), zs(4) - bob, frame);
     crystal(x, y, zs(3), zs(5), frame, xray, true);
 }
 
