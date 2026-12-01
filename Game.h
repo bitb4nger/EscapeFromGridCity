@@ -23,6 +23,9 @@ enum Level  : uint8_t { HIDDEN, CAUTION, ALERT };
 enum GState : uint8_t { PATROL, LOOK, INVESTIGATE, CHASE, KO };
 
 // What B does. The first four rooms after VR-02 hand them out one by one.
+// Active camo: off; sneaking (fools cameras and drones only); still (fools everyone).
+enum : uint8_t { CAMO_OFF, CAMO_SNEAK, CAMO_STILL };
+
 enum Item : uint8_t { IT_HANDS, IT_KNIFE, IT_PISTOL, IT_BOX, IT_DECOY, IT_CHAFF, IT_CAMO, IT_COUNT };
 constexpr int AIM_RANGE  = 1536;    // pistol: 6 tiles
 constexpr int DECOY_FRAMES = 240;
@@ -72,7 +75,7 @@ struct State {
     uint8_t cardX, cardY, exitX, exitY;
     bool    hasCard, onExit;
     uint8_t chaffTimer;             // frames left of chaff: cameras and lasers are jammed
-    bool    camo;                   // the camo is working (equipped, and still or sneaking)
+    uint8_t camo;                   // CAMO_*: how well the camo is working
     uint8_t crystX, crystY;         // the room's data crystal (0xFF: none here)
     bool    hasCrystal;             // carrying it (it's yours once you're out)
     Player  p;

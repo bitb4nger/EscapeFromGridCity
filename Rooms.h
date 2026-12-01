@@ -355,7 +355,7 @@ static const RoomDef ROOMS[] = {
       "3......."
       "3.4..4.K"
       "3......E",
-      3, { { DRONE | 2, { 1, 7 }, { 3, 3 } },
+      3, { { DRONE | 2, { 7, 3 }, { 3, 3 } },   // stops short of the start: it sees over walls
            { DOG | 2, { 1, 7 }, { 5, 5 } },
            { HEAVY | 2, { 4, 4 }, { 1, 7 } } },
       0, {},

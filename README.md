@@ -6,7 +6,7 @@ reach the exit pad, and don't get seen.
 
 ![gameplay](docs/gameplay.gif)
 
-Version 0.51 has twelve rooms (VR-01 to VR-12) on a city map, five items,
+Version 0.52 has twelve rooms (VR-01 to VR-12) on a city map, five items,
 security cameras, and bodies you can drag out of sight. The camera is
 zoomed to 2x and follows you; walls between you and the camera turn into
 dotted wireframes; an alert pulls the camera back to show the whole room.
@@ -186,7 +186,7 @@ refills at the start of every room.
 | Box | VR-05 | Get in or out. Standing still in it, you're invisible. Moving in it is slow, and a guard who sees a box moving comes over to look. A guard who walks into the box finds you in it. It fits under lasers. |
 | Decoy (2) | VR-06 | Throws a beeper up to a tile and a half ahead. For 8 s it pulls in any patrolling guard within 3.5 tiles. The first guard to reach it breaks it. |
 | Chaff | VR-09 | Throw it and every camera goes to static and every laser goes dark for 5 seconds. Guards aren't affected. Two per room. |
-| Camo | all 7 data crystals | While it's equipped and you stand still or sneak, you fade to a shimmer: guards see you only from close up, and cameras not at all. Walking shows you. |
+| Camo | all 7 data crystals | While it's equipped and you stand still, you fade to a shimmer: guards see you only from close up, and cameras not at all. Sneaking, it flickers: cameras and drones still miss you, but guards, dogs, heavies and snipers see you as usual. Walking shows you to everything. |
 
 KO'd guards don't stay hidden: a patrolling guard who sees a body walks
 over to it, and if it's still there when he arrives, he wakes it up. Drag
