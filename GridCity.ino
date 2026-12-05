@@ -502,7 +502,7 @@ void loop() {
     }
     case SELECT: renderSelect(mapSel, saved.best, f, district, harbourOpen()); break;
     case PLAY:   renderPlay(f); break;
-    case PAUSE:  renderPlay(f); renderPause(); break;
+    case PAUSE:  renderPlay(f); renderPause(f); break;
     case ITEMS:  renderPlay(f); renderItems(); break;
     case CAUGHT: renderCaught(f); break;
     case COMMS:

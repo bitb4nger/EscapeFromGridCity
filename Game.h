@@ -6,7 +6,7 @@ namespace game {
 
 constexpr int TILE  = 256;          // world units per tile
 constexpr int N     = 8;            // tiles per side
-constexpr int MAXG  = 3;
+constexpr int MAXG  = 5;            // a room has up to 3; the title shows 5
 constexpr int MAXL  = 2;
 constexpr int MAXC  = 2;            // cameras
 constexpr int CAM_VIEW = 1152;      // 4.5 tiles

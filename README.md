@@ -33,7 +33,7 @@ real CHGame yet.
 | Hold A | Sneak: slower, quieter, and ducks under lasers |
 | B | Use the equipped item (with bare hands: a takedown from behind) |
 | Hold SELECT | Item menu (pauses the game). Up and down to choose; let go of SELECT to equip it. |
-| START | Pause (then B: back to the city map) |
+| START | Pause: an overhead map of the room, live (walls, the exit, the keycard and crystal, lasers, cameras, every enemy with a tick the way it faces, and you, blinking). B goes back to the city map. |
 | START, held 3 s | Back to the SD menu |
 
 ## How it plays
@@ -138,7 +138,8 @@ bit) for up to 32 rooms, and counts of times caught, guards knocked out
 and rooms cleared. A version 2 save (v0.3 to v0.42) is copied in the first
 time v0.43 starts.
 
-The title screen shows the save's state, above PRESS A: `SAVE 3 05`
+The title screen shows the city on patrol: a guard, a dog, a drone, a
+heavy and a sniper, each with its sight cone. It also shows the save's state, above PRESS A: `SAVE 3 05`
 (loaded this format at power-on, five rooms cleared), `SAVE 2 ..` (a v0.3
 to v0.42 save copied in), `SAVE 0 ..` (nothing found at power-on),
 `SAVE FAIL` (a write to flash didn't stick) or `SAVE OFF` (the image is too
