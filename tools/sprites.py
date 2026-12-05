@@ -276,19 +276,6 @@ ofhhfoffffooo
 .....oo.oo...
 """
 
-# --- The cardboard box (the player inside it) -------------------------------
-S["BOX"] = """
-...ooooooo.
-..offffffoo
-.offffffofo
-ooooooooffo
-ohhhhhhoffo
-ohhhohhoffo
-ohhhohhoffo
-ohhhohhofo.
-ohhhhhhoo..
-oooooooo...
-"""
 S["DECOY"] = """
 ..a..
 ..o..
@@ -324,15 +311,6 @@ oohhoooo.
 .offo....
 .offo....
 .ooo.....
-"""
-S["I_BOX"] = """
-ooooooooo
-offfhfffo
-offfhfffo
-ooooooooo
-offfhfffo
-offfhfffo
-ooooooooo
 """
 S["DRONE"] = """
 oo....oo
@@ -386,7 +364,7 @@ S["I_DECOY"] = """
 # --- The 2x sheet (10x22 people, drawn at 2x zoom) ---------------------------
 # Built from shared parts. Roles: o outline, m fill, v highlight (visor, eyes),
 # b accent (bandana, helmet stripe), d shade, k dark detail (belt, slit),
-# w white (knife swing), r laser, g/G the box's feet (fill/outline).
+# w white (knife swing), r laser (roles 9 and 10 unused).
 # Drawn here facing the way the mockups did; 'back' views are mirrored at the
 # end so they face up-right like the small sheet's.
 def _E(n): return [""] * n
@@ -410,8 +388,6 @@ _GLA = [".omo..omo.", "omo....omo", "omo....omo", "omo....omo", "ooo....ooo", ""
 _GLB = ["..omoomo..", "..omoomo..", "..omoomo..", "..omoomo..", ".oooooooo.", ""]
 _GKO = ["..oooo................", ".ommmmo.ooooooooooo...", ".obbvmooommmmmmmmmmoo.",
         ".ommmmoommkmmmmmmmmmmo", "..oooo.oooooooooooooo."]
-_BOX = ["..oooooooooo..", ".ommmmmmmmmmo.", "oooooooooooooo", "ommmmmmmoddddo", "ommkkkmmoddddo",
-        "ommmmmmmoddddo", "ommmmmmmoddddo", "ommmmmmmoddddo", "oooooooooooooo"]
 
 
 def _put(rows, edits):
@@ -443,10 +419,6 @@ BIG = {
     "P_AIM":       (_put(_HF + _TF + _LI, _AIM), 5, False),
     "P_DRAG_W1":   (_put(_HB + _TB + _LA, _DRAG), 5, True),
     "P_DRAG_W2":   (_put(_HB + _TB + _LB, _DRAG), 5, True),
-    "BOX":         (_BOX, 7, False),
-    "BOX_PEEK":    (_put(_BOX, [(3, 1, "mkkkkkm"), (4, 1, "mkvkvkm")]), 7, False),
-    "BOX_W1":      (_BOX + ["..GgG..GgG....", "..GGG..GGG...."], 7, False),
-    "BOX_W2":      (_BOX + ["...GgG..GgG...", "...GGG..GGG..."], 7, False),
     "G_FRONT":     (_GH + _GT + _GLI, 5, False),
     "G_FRONT_W1":  (_GH + _GT + _GLA, 5, False),
     "G_FRONT_W2":  (_GH + _GT + _GLB, 5, False),
@@ -479,7 +451,7 @@ def big_rows(name):
 ORDER = ["P_FRONT", "P_FRONT_W1", "P_FRONT_W2", "P_BACK", "P_BACK_W1", "P_BACK_W2",
          "P_CROUCH", "P_CROUCH_B",
          "G_FRONT", "G_FRONT_W1", "G_FRONT_W2", "G_BACK", "G_BACK_W1", "G_BACK_W2", "G_KO",
-         "BOX", "DECOY", "I_HANDS", "I_KNIFE", "I_PISTOL", "I_BOX", "I_DECOY", "I_CHAFF", "I_CAMO", "DRONE", "DOG", "DOG_W"]
+         "DECOY", "I_HANDS", "I_KNIFE", "I_PISTOL", "I_DECOY", "I_CHAFF", "I_CAMO", "DRONE", "DOG", "DOG_W"]
 ROLE = {".": 0, "o": 1, "f": 2, "h": 3, "a": 4,
         "m": 2, "v": 3, "b": 4, "d": 5, "k": 6, "w": 7, "r": 8, "g": 9, "G": 10}
 
@@ -506,7 +478,7 @@ def main():
                 data.append(px[i] | (px[i + 1] << 4))
         out.append(f"static const uint8_t SPR_{n}[] = {{ " + ", ".join(map(str, data)) + " };")
     out.append("")
-    out.append("// The 2x sheet: roles 5 shade, 6 dark detail, 7 white, 8 laser, 9/10 box feet.")
+    out.append("// The 2x sheet: roles 5 shade, 6 dark detail, 7 white, 8 laser.")
     for n in BIG:
         r = big_rows(n)
         w, h = len(r[0]), len(r)

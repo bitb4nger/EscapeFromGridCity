@@ -45,19 +45,6 @@ say U 1 7 6 176
 wait 200
 say G
 snap wake
-# Box (VR-05): stand still in front of the sentry, then move.
-say R 4
-wait 2
-say W 4 3
-tap B
-wait 30
-say G
-snap box_still
-hold LEFT+DOWN
-wait 20
-release
-say G
-snap box_moving
 # Decoy (VR-06): set one, guards come to look.
 say R 5
 wait 2

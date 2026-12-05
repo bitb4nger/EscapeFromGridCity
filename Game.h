@@ -6,7 +6,7 @@ namespace game {
 
 constexpr int TILE  = 256;          // world units per tile
 constexpr int N     = 8;            // tiles per side
-constexpr int MAXG  = 3;
+constexpr int MAXG  = 5;            // a room has up to 3; the title shows 5
 constexpr int MAXL  = 2;
 constexpr int MAXC  = 2;            // cameras
 constexpr int CAM_VIEW = 1152;      // 4.5 tiles
@@ -26,7 +26,7 @@ enum GState : uint8_t { PATROL, LOOK, INVESTIGATE, CHASE, KO };
 // Active camo: off; sneaking (fools cameras and drones only); still (fools everyone).
 enum : uint8_t { CAMO_OFF, CAMO_SNEAK, CAMO_STILL };
 
-enum Item : uint8_t { IT_HANDS, IT_KNIFE, IT_PISTOL, IT_BOX, IT_DECOY, IT_CHAFF, IT_CAMO, IT_COUNT };
+enum Item : uint8_t { IT_HANDS, IT_KNIFE, IT_PISTOL, IT_DECOY, IT_CHAFF, IT_CAMO, IT_COUNT };
 constexpr int AIM_RANGE  = 1536;    // pistol: 6 tiles
 constexpr int DECOY_FRAMES = 240;
 constexpr int DECOY_PULL = 896;     // guards this close go and look
@@ -97,7 +97,7 @@ struct State {
     uint8_t items;                  // bit per Item unlocked
     uint8_t equip;                  // Item
     uint8_t ammo[IT_COUNT];         // pistol darts, decoys
-    bool    aiming, inBox;
+    bool    aiming;
     uint8_t aim;                    // pistol aim, 1/256 turns
     int16_t decoyX, decoyY;
     uint16_t decoyTimer;

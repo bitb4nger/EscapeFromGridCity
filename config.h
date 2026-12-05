@@ -2,7 +2,7 @@
 #pragma once
 #include <chgame/Config.h>
 
-#define EGC_VERSION "0.52"
+#define EGC_VERSION "0.53"
 #define EGC_FPS     30          // logic and drawing rate
 
 // The palette slots. The game uses its own sixteen colours (Render.cpp's PALETTE).

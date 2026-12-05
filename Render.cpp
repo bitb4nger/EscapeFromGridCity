@@ -51,16 +51,14 @@ static inline int SY(int x, int y, int z = 0) { return sy16(x, y, z) >> 4; }
 // a wall it shows a dotted silhouette.
 static const uint8_t REMAP_P[5] = { 0, C_PLAYER, C_PLAYER_DK, C_WHITE, C_PLAYER };
 static const uint8_t REMAP_G[5] = { 0, C_GUARD, C_GUARD_DK, C_YELLOW, C_GRAY };
-static const uint8_t REMAP_BOX[5] = { 0, C_PLAYER, C_PLAYER_DK, C_LEFT, C_PLAYER };
 static const uint8_t REMAP_ICON[5] = { 0, C_WHITE, C_GRAY, C_EDGE, C_ALERT };
-static const uint8_t *const ICONS[IT_COUNT] = { SPR_I_HANDS, SPR_I_KNIFE, SPR_I_PISTOL, SPR_I_BOX, SPR_I_DECOY,
+static const uint8_t *const ICONS[IT_COUNT] = { SPR_I_HANDS, SPR_I_KNIFE, SPR_I_PISTOL, SPR_I_DECOY,
                                                 SPR_I_CHAFF, SPR_I_CAMO };
 
 // The 2x sheet's colours: roles 5 shade, 6 dark detail, 7 white, 8 laser,
-// 9 and 10 the box's feet.
+// 9 and 10 unused.
 static const uint8_t REMAP2_P[11] = { 0, C_PLAYER, C_EXIT, C_WHITE, C_EDGE, C_PLAYER_DK, C_RIGHT, C_WHITE, C_ALERT, C_EXIT, C_PLAYER };
 static const uint8_t REMAP2_G[11] = { 0, C_GUARD, C_GUARD_DK, C_YELLOW, C_GRAY, C_RIGHT, C_RIGHT, C_WHITE, C_ALERT, 0, 0 };
-static const uint8_t REMAP2_BOX[11] = { 0, C_PLAYER, C_PLAYER_DK, C_WHITE, C_PLAYER, C_LEFT, C_RIGHT, C_WHITE, C_ALERT, C_EXIT, C_PLAYER };
 static uint32_t drawFrame;          // the frame being drawn, for idle animations
 
 static void sprite(const uint8_t *spr, int x, int y, bool flip, const uint8_t *remap, bool xray) {
@@ -365,16 +363,10 @@ static void drawPlayer(bool xray) {
     view(p.face, front, flip);
     // Camo working: only a shimmer of your outline, every other pixel. Sneaking
     // (cameras and drones only), it flickers: guards can see you.
-    if (!S.inBox && (S.camo == CAMO_STILL || (S.camo == CAMO_SNEAK && (drawFrame & 4)))) xray = true;
+    if ((S.camo == CAMO_STILL || (S.camo == CAMO_SNEAK && (drawFrame & 4)))) xray = true;
     if (!xray) gfx_hline(x - zs(3), y + 1, 2 * zs(3) + 1, C_GRID);   // contact shadow
     int cycle = p.moving ? (p.step >> 2) & 3 : 0;
     if (big()) {
-        if (S.inBox) {
-            const uint8_t *b = p.moving ? ((cycle & 1) ? SPR2_BOX_W1 : SPR2_BOX_W2)
-                             : ((drawFrame & 127) < 16 ? SPR2_BOX_PEEK : SPR2_BOX);
-            sprite(b, x, y + 1, flip, REMAP2_BOX, xray);
-            return;
-        }
         const uint8_t *spr;
         if (p.crouch)                  spr = front ? P2_SNEAK[cycle] : SPR2_P_CROUCH_B;
         else if (S.swishTimer && front) spr = SPR2_P_KNIFE;
@@ -384,7 +376,6 @@ static void drawPlayer(bool xray) {
         sprite(spr, x, y, flip, REMAP2_P, xray);
         return;
     }
-    if (S.inBox) { sprite(SPR_BOX, x, y + 1, false, REMAP_BOX, xray); return; }
     const uint8_t *spr = p.crouch ? (front ? SPR_P_CROUCH : SPR_P_CROUCH_B)
                                   : P_WALK[front][cycle];
     sprite(spr, x, y, flip, REMAP_P, xray);
@@ -728,12 +719,45 @@ void renderPlay(uint32_t frame) {
     hud();
 }
 
-void renderPause() {
-    gfx_fillRect(34, 50, 60, 28, C_BG);
-    gfx_rect(34, 50, 60, 28, C_EDGE);
-    centre(55, "PAUSED", C_EDGE);
-    centre(64, "START RESUME", C_GRAY);
-    centre(70, "B CITY MAP", C_GRAY);
+// The pause screen: the room from overhead, live, turned to match the play
+// view (its back corner at the top). Walls, the exit (a ring), the keycard
+// and crystal if they're still there, lasers, cameras, every enemy with a
+// tick the way it faces, and you, blinking. A tile is a 10-pixel diamond.
+static int mx, my;
+// A facing (1/256 turns) in eighths to a pixel beside a 3x3 dot on the map.
+static const int8_t DX[8] = { 2, 0, -2, -2, -2, 0, 2, 2 }, DY[8] = { 2, 2, 2, 0, -2, -2, -2, 0 };
+static void toMap(int wx, int wy) { mx = 64 + ((wx - wy) * 5 >> 8); my = 21 + ((wx + wy) * 5 >> 8); }
+static void mapDot(int wx, int wy, uint8_t c, int face = -1) {
+    toMap(wx, wy);
+    gfx_fillRect(mx - 1, my - 1, 3, 3, c);
+    if (face >= 0) gfx_pixel(mx + DX[((face + 16) >> 5) & 7], my + DY[((face + 16) >> 5) & 7], C_YELLOW);
+}
+static void tileDot(int tx, int ty, uint8_t c) { mapDot(tx * TILE + 128, ty * TILE + 128, c); }
+
+void renderPause(uint32_t frame) {
+    gfx_fillRect(6, 9, 116, 110, C_BG);
+    gfx_rect(6, 9, 116, 110, C_EDGE);
+    for (int y = 0; y < N; y++)
+        for (int x = 0; x < N; x++) {
+            int cx = 64 + (x - y) * 5, cy = 26 + (x + y) * 5;
+            if (!S.h[y][x]) { gfx_pixel(cx, cy, C_GRID); continue; }    // floor: a dot per tile
+            for (int r = 0; r < 5; r++) gfx_fillRect(cx - r, cy - 4 + r, 2 * r + 1, 9 - 2 * r, C_EDGE);
+        }
+    tileDot(S.exitX, S.exitY, C_BG);
+    gfx_rect(mx - 2, my - 2, 5, 5, C_EXIT);
+    if (!S.hasCard) tileDot(S.cardX, S.cardY, C_YELLOW);
+    if (S.crystX != 0xFF && !S.hasCrystal) tileDot(S.crystX, S.crystY, C_PURPLE);
+    for (int i = 0; i < S.nl && !S.chaffTimer; i++)
+        cline(64 + (S.lx0[i] - S.ly0[i]) * 5, 26 + (S.lx0[i] + S.ly0[i]) * 5,
+              64 + (S.lx1[i] - S.ly1[i]) * 5, 26 + (S.lx1[i] + S.ly1[i]) * 5, C_ALERT);
+    for (int i = 0; i < S.nc; i++) mapDot(S.camX[i], S.camY[i], C_PURPLE, S.camFace[i]);
+    for (int i = 0; i < S.ng; i++) {
+        const Guard &g = S.g[i];
+        mapDot(g.x, g.y, g.st == KO ? C_GRAY : g.st == CHASE ? C_ALERT : C_GUARD, g.st == KO ? -1 : g.face);
+    }
+    mapDot(S.p.x, S.p.y, (frame & 8) ? C_PLAYER : C_WHITE);
+    centre(105, "START RESUME", C_GRAY);
+    centre(111, "B CITY MAP", C_GRAY);
 }
 
 void renderItems() {
@@ -1003,26 +1027,45 @@ void renderSelect(uint8_t sel, const uint8_t *best, uint32_t frame, uint8_t dist
     text35(126 - text35Width("B TITLE"), 120, "B TITLE", C_GRAY);
 }
 
+// The title's cast: kind, where (half tiles), then a beat back and forth
+// along x (len > 0) or y (len < 0) of |len| half tiles, or, with no beat,
+// a sentry looking around `face`.
+static const int8_t CAST[][4] = {
+    { GT_GUARD,  11, 13,  4 },              // a guard along the front row
+    { GT_DOG,    15,  3, -6 },              // a dog up and down the right edge
+    { GT_DRONE,   9,  7,  5 },              // a drone over the middle
+    { GT_HEAVY,   1, 13,  0 },              // a heavy at the front-left corner, looking up the city
+    { GT_SNIPER, 13,  1,  0 },              // a sniper at the back, aiming down it
+};
+
 void renderTitle(uint32_t frame) {
     Z = 16; OX16 = 64 * 16; OY16 = 62 * 16;
     gfx_clear(C_BG);
     grid();
 
-    // The searchlight, from the tallest tower's roof, sweeping the floor.
-    int t = (int)frame * 2;
-    int lx = 3 * TILE + 128, ly = 2 * TILE + 128;
-    int cx = 1024 + fx::icos(t) * 3, cy = 1100 + fx::isin(t) * 3;
-    int16_t beam[6] = { (int16_t)sx16(lx, ly), (int16_t)sy16(lx, ly, 6 * LEVEL),
-                        (int16_t)sx16(cx - 200, cy + 200), (int16_t)sy16(cx - 200, cy + 200, 0),
-                        (int16_t)sx16(cx + 200, cy - 200), (int16_t)sy16(cx + 200, cy - 200, 0) };
-    fillConvex(beam, 3, C_YELLOW, 0);
+    S.ng = sizeof CAST / sizeof CAST[0]; S.nc = 0; S.chaffTimer = 0;
+    for (int i = 0; i < S.ng; i++) {
+        const int8_t *c = CAST[i];
+        Guard &g = S.g[i];
+        memset(&g, 0, sizeof g);
+        g.type = (uint8_t)c[0];
+        g.x = c[1] * 128; g.y = c[2] * 128;
+        int len = abs(c[3]) * 128, p = (int)((frame * 3) % (2 * len + 1)), back = p > len;
+        if (back) p = 2 * len - p;
+        if (c[3] > 0) { g.x += p; g.face = back ? 128 : 0; }
+        else if (c[3]) { g.y += p; g.face = back ? 192 : 64; }
+        else { g.st = LOOK; g.timer = (uint16_t)frame; g.face = (uint8_t)(((i & 1) ? 192 : 64) + fx::isin((int)frame * 2) * 40 / 256); }
+    }
+    cones();
 
-    for (int s = 0; s <= 2 * (N - 1); s++)
+    for (int s = 0; s <= 2 * (N - 1); s++) {
         for (int x = 0; x < N; x++) {
             int y = s - x;
             if (y >= 0 && y < N && S.h[y][x]) block(x, y);
         }
-    gfx_pixel(SX(lx, ly), SY(lx, ly, 6 * LEVEL) - 1, (frame & 16) ? C_ALERT : C_GUARD_DK);
+        for (int i = 0; i < S.ng; i++)
+            if ((S.g[i].x >> 8) + (S.g[i].y >> 8) == s) drawGuard(S.g[i], false);
+    }
 
     // The fence along the front-left edge, with a gap, and you slipping out.
     for (int x = 0; x < 2048; x += 64) {
@@ -1040,5 +1083,5 @@ void renderTitle(uint32_t frame) {
     text35x2(64 - w / 2 + gx, 13, "GRID CITY", C_WHITE);
     if (glitch) { gfx_hline(0, 17, 128, C_BG); gfx_hline(30, 20, 60, C_BG); }
     gfx_hline(34, 27, 60, C_EDGE);
-    if ((frame >> 4) & 1) centre(120, "PRESS A", C_YELLOW);
+    if ((frame >> 4) & 1) { gfx_fillRect(48, 119, 32, 7, C_BG); centre(120, "PRESS A", C_YELLOW); }
 }

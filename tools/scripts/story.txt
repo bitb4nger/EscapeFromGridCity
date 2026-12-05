@@ -50,7 +50,7 @@ say G
 snap boss_dodge
 # With chaff it lands (parked in line on row 3).
 say U 0 4 3 0
-say E 5
+say E 4
 tap B
 wait 2
 say E 2
