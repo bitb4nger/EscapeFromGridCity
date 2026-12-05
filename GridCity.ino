@@ -201,7 +201,7 @@ static void readMind() {
             if (strstr(u, "VECTOR") || strstr(u, "SKYLARK")) { t = u; break; }
         }
         char nm[17]; strncpy(nm, t, 16); nm[16] = 0;
-        if (strstr(t, "VECTOR")) put("VECTOR ZONE. TANKS.\nYOU HIDE IN ARMOUR\nLIKE YOU HIDE IN\nTHAT BOX.|");
+        if (strstr(t, "VECTOR")) put("VECTOR ZONE. TANKS.\nYOU HIDE IN ARMOUR\nLIKE YOU HIDE IN\nTHE DARK.|");
         else if (strstr(t, "SKYLARK")) put("SKYLARK. YOU'D RATHER\nFLY AWAY THAN FACE\nWHAT YOU ARE.|");
         else if (strstr(t, "JACK") || strstr(t, "POKER") || strstr(t, "ROULET") || strstr(t, "SLOT") ||
                  strstr(t, "CRAPS") || strstr(t, "BINGO") || strstr(t, "BACCAR")) {

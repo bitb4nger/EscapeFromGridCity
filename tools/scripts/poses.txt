@@ -34,17 +34,6 @@ hold B
 wait 2
 snap aim
 release
-# Box (VR-05): still, then on the move.
-say R 4
-wait 2
-say W 4 3
-tap B
-wait 30
-snap box_still
-hold LEFT+DOWN
-wait 9
-snap box_moving
-release
 # Drag (VR-10): take down the sentry, pick him up, haul him.
 say R 9
 wait 2

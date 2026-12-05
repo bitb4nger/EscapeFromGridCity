@@ -225,7 +225,7 @@ void loadRoom(uint8_t idx) {
     S.chaffTimer = 0; S.camo = CAMO_OFF;
     S.equip = IT_HANDS;
     if (r.item) {
-        static const char *const NEW[IT_COUNT] = { "", "NEW: KNIFE", "NEW: PISTOL", "NEW: BOX", "NEW: DECOY",
+        static const char *const NEW[IT_COUNT] = { "", "NEW: KNIFE", "NEW: PISTOL", "NEW: DECOY",
                                                    "NEW: CHAFF", "NEW: CAMO" };
         S.msg = NEW[r.item]; S.msgTimer = 90;
         S.equip = r.item;
@@ -235,7 +235,7 @@ void loadRoom(uint8_t idx) {
 static void say(const char *m) { S.msg = m; S.msgTimer = 45; }
 
 const char *itemName(uint8_t it) {
-    static const char *const N[IT_COUNT] = { "HANDS", "KNIFE", "PISTOL", "BOX", "DECOY", "CHAFF", "CAMO" };
+    static const char *const N[IT_COUNT] = { "HANDS", "KNIFE", "PISTOL", "DECOY", "CHAFF", "CAMO" };
     return N[it < IT_COUNT ? it : 0];
 }
 
@@ -280,8 +280,8 @@ static void movePlayer(uint8_t held) {
     Player &p = S.p;
     int sx = ((held & 32) ? 1 : 0) - ((held & 16) ? 1 : 0);    // screen right/left
     int sy = ((held & 8) ? 1 : 0) - ((held & 4) ? 1 : 0);      // screen down/up
-    p.crouch = (held & 1) != 0 && !S.inBox;                    // hold A to sneak
-    int spd = (p.crouch || S.inBox || S.carry >= 0) ? SNEAK : WALK;
+    p.crouch = (held & 1) != 0;                                // hold A to sneak
+    int spd = (p.crouch || S.carry >= 0) ? SNEAK : WALK;
     // The D-pad follows the screen: up is up the screen, so it moves along
     // both world axes at once.
     int wx = sx + sy, wy = sy - sx;
@@ -305,7 +305,7 @@ static void movePlayer(uint8_t held) {
         slide(p.x, p.y, vx, vy, PR);
         p.step++;
     }
-    p.noise = !p.moving ? 0 : (p.crouch || S.inBox) ? 90 : 400;
+    p.noise = !p.moving ? 0 : p.crouch ? 90 : 400;
 }
 
 static void investigate(Guard &g, int x, int y) {
@@ -358,19 +358,8 @@ static void guardThink(Guard &g) {
         return;
     }
     g.sees = seesPlayer(g);
-    // A dog smells you close by: box, camo, behind him or not.
+    // A dog smells you close by: camo, behind him or not.
     if (g.type == GT_DOG && dist2(S.p.x - g.x, S.p.y - g.y) < 320 * 320) g.sees = true;
-    if (g.sees && S.inBox && g.st != CHASE && g.type != GT_DOG) {
-        // A box: invisible while it keeps still; a box on the move is odd.
-        if (S.p.moving) investigate(g, S.p.x, S.p.y);
-        g.sees = false;
-    }
-    // A guard who walks into the box finds you in it.
-    if (S.inBox && g.type != GT_DRONE && dist2(S.p.x - g.x, S.p.y - g.y) < (int32_t)CATCH * CATCH) {
-        S.screen = CAUGHT;
-        S.snd |= SND_CAUGHT;
-        return;
-    }
     if (g.sees) raiseAlert();
 
     // Heard something?
@@ -556,13 +545,11 @@ static void fire() {
 }
 
 static void useItem(uint8_t pressed, uint8_t released, uint8_t held) {
-    if (S.equip != IT_BOX) S.inBox = false;
     if (S.equip != IT_HANDS) S.carry = -1;
     if (S.equip != IT_PISTOL) S.aiming = false;
     switch (S.equip) {
     case IT_HANDS:  if ((pressed & 2) && (S.carry >= 0 || !takedown())) grabBody(); break;
     case IT_KNIFE:  if (pressed & 2) knife(); break;
-    case IT_BOX:    if (pressed & 2) { S.inBox = !S.inBox; S.snd |= SND_PLACE; } break;
     case IT_CHAFF:
         if ((pressed & 2) && S.ammo[IT_CHAFF]) {
             S.ammo[IT_CHAFF]--;
@@ -627,13 +614,13 @@ void tick(uint8_t held, uint8_t pressed, uint8_t released) {
     S.camo = S.equip != IT_CAMO ? CAMO_OFF : !S.p.moving ? CAMO_STILL : S.p.crouch ? CAMO_SNEAK : CAMO_OFF;
     if (S.chaffTimer) S.chaffTimer--;
 
-    // Cameras sweep; one that sees you sounds the alert. A box or camo fools
-    // them; chaff blinds them.
+    // Cameras sweep; one that sees you sounds the alert. Camo fools them;
+    // chaff blinds them.
     for (int i = 0; i < S.nc; i++) {
         const CamDef &d = ROOMS[S.room].cams[i];
         S.camFace[i] = (uint8_t)(d.face + fx::isin((int)(S.frames * 2)) * d.amp / 256);
         int dx = S.p.x - S.camX[i], dy = S.p.y - S.camY[i];
-        S.camSees[i] = !S.inBox && !S.camo && !S.chaffTimer && dist2(dx, dy) < (int32_t)CAM_VIEW * CAM_VIEW &&
+        S.camSees[i] = !S.camo && !S.chaffTimer && dist2(dx, dy) < (int32_t)CAM_VIEW * CAM_VIEW &&
                        angleDiff(iatan2(dy, dx), S.camFace[i]) <= CAM_FOV &&
                        clear(S.camX[i], S.camY[i], S.p.x, S.p.y);
         if (S.camSees[i]) raiseAlert();
@@ -657,7 +644,7 @@ void tick(uint8_t held, uint8_t pressed, uint8_t released) {
 
     // Lasers: at standing height, so crouching passes under.
     for (int i = 0; i < S.nl; i++)
-        if (!S.p.crouch && !S.inBox && !S.chaffTimer && inLaser(i)) raiseAlert();
+        if (!S.p.crouch && !S.chaffTimer && inLaser(i)) raiseAlert();
 
     for (int i = 0; i < S.ng; i++) {
         guardThink(S.g[i]);

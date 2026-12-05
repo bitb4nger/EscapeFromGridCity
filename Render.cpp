@@ -51,16 +51,14 @@ static inline int SY(int x, int y, int z = 0) { return sy16(x, y, z) >> 4; }
 // a wall it shows a dotted silhouette.
 static const uint8_t REMAP_P[5] = { 0, C_PLAYER, C_PLAYER_DK, C_WHITE, C_PLAYER };
 static const uint8_t REMAP_G[5] = { 0, C_GUARD, C_GUARD_DK, C_YELLOW, C_GRAY };
-static const uint8_t REMAP_BOX[5] = { 0, C_PLAYER, C_PLAYER_DK, C_LEFT, C_PLAYER };
 static const uint8_t REMAP_ICON[5] = { 0, C_WHITE, C_GRAY, C_EDGE, C_ALERT };
-static const uint8_t *const ICONS[IT_COUNT] = { SPR_I_HANDS, SPR_I_KNIFE, SPR_I_PISTOL, SPR_I_BOX, SPR_I_DECOY,
+static const uint8_t *const ICONS[IT_COUNT] = { SPR_I_HANDS, SPR_I_KNIFE, SPR_I_PISTOL, SPR_I_DECOY,
                                                 SPR_I_CHAFF, SPR_I_CAMO };
 
 // The 2x sheet's colours: roles 5 shade, 6 dark detail, 7 white, 8 laser,
-// 9 and 10 the box's feet.
+// 9 and 10 unused.
 static const uint8_t REMAP2_P[11] = { 0, C_PLAYER, C_EXIT, C_WHITE, C_EDGE, C_PLAYER_DK, C_RIGHT, C_WHITE, C_ALERT, C_EXIT, C_PLAYER };
 static const uint8_t REMAP2_G[11] = { 0, C_GUARD, C_GUARD_DK, C_YELLOW, C_GRAY, C_RIGHT, C_RIGHT, C_WHITE, C_ALERT, 0, 0 };
-static const uint8_t REMAP2_BOX[11] = { 0, C_PLAYER, C_PLAYER_DK, C_WHITE, C_PLAYER, C_LEFT, C_RIGHT, C_WHITE, C_ALERT, C_EXIT, C_PLAYER };
 static uint32_t drawFrame;          // the frame being drawn, for idle animations
 
 static void sprite(const uint8_t *spr, int x, int y, bool flip, const uint8_t *remap, bool xray) {
@@ -365,16 +363,10 @@ static void drawPlayer(bool xray) {
     view(p.face, front, flip);
     // Camo working: only a shimmer of your outline, every other pixel. Sneaking
     // (cameras and drones only), it flickers: guards can see you.
-    if (!S.inBox && (S.camo == CAMO_STILL || (S.camo == CAMO_SNEAK && (drawFrame & 4)))) xray = true;
+    if ((S.camo == CAMO_STILL || (S.camo == CAMO_SNEAK && (drawFrame & 4)))) xray = true;
     if (!xray) gfx_hline(x - zs(3), y + 1, 2 * zs(3) + 1, C_GRID);   // contact shadow
     int cycle = p.moving ? (p.step >> 2) & 3 : 0;
     if (big()) {
-        if (S.inBox) {
-            const uint8_t *b = p.moving ? ((cycle & 1) ? SPR2_BOX_W1 : SPR2_BOX_W2)
-                             : ((drawFrame & 127) < 16 ? SPR2_BOX_PEEK : SPR2_BOX);
-            sprite(b, x, y + 1, flip, REMAP2_BOX, xray);
-            return;
-        }
         const uint8_t *spr;
         if (p.crouch)                  spr = front ? P2_SNEAK[cycle] : SPR2_P_CROUCH_B;
         else if (S.swishTimer && front) spr = SPR2_P_KNIFE;
@@ -384,7 +376,6 @@ static void drawPlayer(bool xray) {
         sprite(spr, x, y, flip, REMAP2_P, xray);
         return;
     }
-    if (S.inBox) { sprite(SPR_BOX, x, y + 1, false, REMAP_BOX, xray); return; }
     const uint8_t *spr = p.crouch ? (front ? SPR_P_CROUCH : SPR_P_CROUCH_B)
                                   : P_WALK[front][cycle];
     sprite(spr, x, y, flip, REMAP_P, xray);

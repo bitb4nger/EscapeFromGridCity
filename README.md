@@ -14,7 +14,7 @@ reach the exit pad, and don't get seen.
 
 ![screenshots](docs/media/screenshots.png)
 
-Version 0.52 has twelve rooms (VR-01 to VR-12) on a city map, five items,
+Version 0.53 has twelve rooms (VR-01 to VR-12) on a city map, four items,
 security cameras, and bodies you can drag out of sight. The camera is
 zoomed to 2x and follows you; walls between you and the camera turn into
 dotted wireframes; an alert pulls the camera back to show the whole room.
@@ -62,8 +62,7 @@ real CHGame yet.
   about 5 KB of printf into the release build.
 - **Characters** come in two sizes. At 2x they are 10×22 pixel sprites with
   a walk, a crouch and a crouch-walk, plus poses for the knife swing,
-  aiming, dragging a body, and the box (with feet when it walks, and eyes
-  peeking out now and then). Guards turn their heads while they look around.
+  aiming and dragging a body. Guards turn their heads while they look around.
   The zoomed-out alert view uses the original 9×15 sprites. There are front
   and back views, mirrored for the other two directions.
 - **Rank:** S means no alerts and under the room's par time. A means no
@@ -106,7 +105,7 @@ hide crystals (NH-04, NH-07, NH-10).
 | Enemy | First seen | What's different |
 |---|---|---|
 | Drone | NH-01 | Flies its route straight over walls and crates, and sees a wide circle below it over any wall. Doesn't hear. Out of reach of takedowns and the knife: only a dart brings it down. Chaff blinds it. Holds its route in an alert. |
-| Dog | NH-03 | Runs half again as fast as a guard and hears further. Smells you within about a tile and a quarter, through the box and the camo, whichever way it faces. |
+| Dog | NH-03 | Runs half again as fast as a guard and hears further. Smells you within about a tile and a quarter, through the camo, whichever way it faces. |
 | Heavy | NH-05 | Armoured: a takedown or the knife just turns him round and raises the alert. Takes two darts. Slow. |
 | Sniper | NH-07 | Stands his post with a sight seven tiles long and very narrow, and a red dot where it ends. A noise turns his aim, not his feet. Holds his post in an alert. |
 
@@ -191,7 +190,6 @@ refills at the start of every room.
 | Hands | from the start | Takedown from behind a guard who isn't chasing you. Next to a knocked-out guard, B picks him up to drag him; B again drops him. Dragging is slow. |
 | Knife | VR-03 | KOs a guard in front of you from any side, even one chasing you, but you have to be close |
 | Pistol (3 tranquilizer darts) | VR-04 | Hold B to aim: a laser sight comes up and swings toward whatever direction you hold on the D-pad, and brackets lock onto a guard in its path. Release B to fire. It's suppressed, but guards nearby still hear it. |
-| Box | VR-05 | Get in or out. Standing still in it, you're invisible. Moving in it is slow, and a guard who sees a box moving comes over to look. A guard who walks into the box finds you in it. It fits under lasers. |
 | Decoy (2) | VR-06 | Throws a beeper up to a tile and a half ahead. For 8 s it pulls in any patrolling guard within 3.5 tiles. The first guard to reach it breaks it. |
 | Chaff | VR-09 | Throw it and every camera goes to static and every laser goes dark for 5 seconds. Guards aren't affected. Two per room. |
 | Camo | all 7 data crystals | While it's equipped and you stand still, you fade to a shimmer: guards see you only from close up, and cameras not at all. Sneaking, it flickers: cameras and drones still miss you, but guards, dogs, heavies and snipers see you as usual. Walking shows you to everything. |
@@ -204,8 +202,8 @@ bodies behind walls, out of the patrol routes.
 
 Cameras hang on the wall and sweep back and forth. Their purple cone sees
 further than a guard (4.5 tiles) but is narrower. If one spots you, the
-whole room goes on alert. The box fools them completely, even while it's
-moving. Nothing can knock them out.
+whole room goes on alert. Camo fools them while you're still or sneaking,
+and chaff blinds them for a few seconds. Nothing can knock them out.
 
 ## The rooms
 
@@ -215,7 +213,7 @@ moving. Nothing can knock them out.
 | VR-02 | Two patrols and a laser to crouch under |
 | VR-03 | Knife: two patrols cross the only way through |
 | VR-04 | Pistol: a sentry watching the corridor, a laser in one gap |
-| VR-05 | Box: an open floor with three guards and little cover |
+| VR-05 | Open floor: three guards, little cover, and three darts |
 | VR-06 | Decoy: a sentry standing on the exit |
 | VR-07 | The maze: tall walls (rely on the x-ray), three guards, a laser line |
 | VR-08 | The gauntlet: three guards, both gaps lasered |
