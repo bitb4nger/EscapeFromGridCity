@@ -13,7 +13,7 @@
 // crouch to pass under it.
 // `item` is the item this room hands you for the first time (Game.h's Item).
 // A camera hangs on the wall above a floor tile and sweeps `amp` either side
-// of `face`. It sees further than a guard but more narrowly, and a box fools it.
+// of `face`. It sees further than a guard but more narrowly, and camo fools it.
 #pragma once
 #include <stdint.h>
 
@@ -94,7 +94,7 @@ static const RoomDef ROOMS[] = {
            { 2, { 1, 5 }, { 6, 6 } } },
       1, { { 5, 5, 5, 5 } },
       30 * 45, 2 },
-    { "VR-05",                              // the box: open floor, little cover
+    { "VR-05",                              // open floor, little cover: darts and timing
       "33333333"
       "3P......"
       "3......."
@@ -107,7 +107,7 @@ static const RoomDef ROOMS[] = {
            { 3, { 6, 6, 3 }, { 3, 6, 6 } },
            { 1, { 4 }, { 1 }, 40 } },
       0, {},
-      30 * 50, 3 },
+      30 * 50, 0 },
     { "VR-06",                              // the decoy: a sentry on the exit
       "33333333"
       "3P..2..."
@@ -120,7 +120,7 @@ static const RoomDef ROOMS[] = {
       2, { { 1, { 6 }, { 7 }, 192 },
            { 4, { 1, 1, 4, 3 }, { 4, 6, 6, 4 } } },
       0, {},
-      30 * 50, 4 },
+      30 * 50, 3 },
     { "VR-07",                              // the maze
       "33333333"
       "3P.3...."
@@ -160,7 +160,7 @@ static const RoomDef ROOMS[] = {
       "3......E",
       1, { { 3, { 7, 7, 1 }, { 1, 7, 7 } } },
       0, {},
-      30 * 50, 5,                           // hands out the chaff
+      30 * 50, 4,                           // hands out the chaff
       1, { { 1, 3, 0, 40 } } },
     { "VR-10",                              // two sentries watching each other
       "33333333"
@@ -263,7 +263,7 @@ static const RoomDef ROOMS[] = {
            { 2, { 1, 5 }, { 6, 7 } } },
       0, {},
       30 * 50, 0 },
-    { "NH-04",                              // the warehouse: dogs see through boxes
+    { "NH-04",                              // the warehouse: crates and a dog's nose
       "33333333"
       "3P......"
       "3.1..1.."

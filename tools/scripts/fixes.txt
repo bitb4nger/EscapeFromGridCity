@@ -1,4 +1,4 @@
-# v0.42 fixes: a guard walking into the box catches you; keycards sorted
+# v0.42 fixes: keycards sorted
 # with the walls; x-ray walls show a solid footprint.
 tap A
 wait 2
@@ -19,14 +19,3 @@ wait 4
 say W 4 1
 wait 8
 snap ghost_footprint
-# The box (VR-05): sit in a guard's path and wait for him.
-say R 4
-wait 2
-say G
-say W 3 4
-tap B
-wait 4
-say G
-wait 200
-say G
-snap box_bumped

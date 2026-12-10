@@ -47,16 +47,6 @@ say W 3 5
 wait 40
 say G
 snap drone_sees
-# A dog smells the box (NH-04).
-say R 16
-wait 2
-say E 3
-tap B
-wait 2
-say W 2 3
-wait 60
-say G
-snap dog_box
 # A heavy shrugs off the knife (NH-05), then takes two darts.
 say R 17
 wait 2

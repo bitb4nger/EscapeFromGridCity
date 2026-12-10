@@ -23,7 +23,7 @@ snap chaff_walk
 # Lasers jammed (VR-08).
 say R 11
 wait 4
-say E 5
+say E 4
 tap B
 wait 2
 say W 2 5
@@ -39,7 +39,7 @@ wait 4
 snap camo_menu
 tap SELECT
 wait 2
-say E 6
+say E 5
 say U 0 4 1 0
 say W 6 1
 wait 20

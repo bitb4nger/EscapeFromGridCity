@@ -1,4 +1,4 @@
-# GIF: the tranquilliser pistol's laser sight in VR-04, then the box in VR-05.
+# GIF: the tranquilliser pistol's laser sight in VR-04.
 tap A
 wait 2
 say R 3
@@ -19,16 +19,4 @@ hold B
 wait 6
 release
 wait 24
-say R 4
-wait 4
-say W 2 3
-hold RIGHT+DOWN
-wait 6
-release
-tap B
-wait 20
-hold RIGHT+DOWN
-wait 30
-release
-wait 30
 rec stop items
