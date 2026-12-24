@@ -1,0 +1,99 @@
+# v0.54: double-tap START to put things away, the Archivist's dropped chaff,
+# the fourth dart in Null Harbor.
+tap A
+wait 2
+# VR-04: three darts. Aim, then double-tap START with B still held.
+say R 3
+wait 2
+say W 2 3
+wait 2
+say E 2
+hold B
+wait 4
+say G
+snap aiming
+hold B+START
+wait 2
+hold B
+wait 2
+snap tap_one
+hold B+START
+wait 2
+hold B
+wait 4
+say G
+snap hands
+release
+wait 4
+say G
+snap no_shot
+# A slow pause keeps the pistol.
+say E 2
+tap START
+wait 30
+tap START
+wait 4
+say G
+# NH-01: four darts.
+say R 13
+wait 2
+say E 2
+wait 2
+snap nh_darts
+# NH-11: throw all four chaff; the last makes him drop one where he stands.
+say R 23
+wait 2
+say W 1 7
+say U 0 6 3 0
+say E 4
+tap B
+wait 4
+tap B
+wait 4
+tap B
+wait 4
+snap one_left
+tap B
+wait 4
+say G
+snap dropped
+tap START
+wait 20
+snap dropped_map
+tap START
+wait 4
+say U 0 3 3 160
+say W 6 3
+wait 2
+say G
+snap picked_up
+# And again: throwing that one drops another.
+tap B
+wait 4
+say W 1 7
+wait 4
+say G
+snap dropped_again
+# Up close, with him moved off it. Then pick it up and land a dart with it.
+say U 0 3 6 64
+say W 4 4
+wait 3
+snap chaff_close
+say U 0 6 3 0
+say W 3 3
+wait 3
+say G
+say U 0 6 6 0
+say W 3 6
+hold RIGHT+DOWN
+wait 2
+release
+tap B
+wait 2
+say E 2
+hold B
+wait 3
+release
+wait 4
+say G
+snap hit_him

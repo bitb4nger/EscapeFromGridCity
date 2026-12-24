@@ -1,0 +1,20 @@
+# Saves to the card (run with --card IMG, an image holding GRIDCITY.SAV), then
+# save2.txt with the same image: the flash starts empty there, as it does after
+# other games have saved. `say O` prints what loads.
+wait 10
+snap title_new
+say O
+tap A
+wait 4
+say R 0
+wait 4
+say W 6 2
+wait 3
+say W 7 7
+wait 6
+snap clear
+tap START
+wait 6
+say O
+tap B
+wait 10

@@ -217,11 +217,11 @@ void loadRoom(uint8_t idx) {
     // Items: everything handed out up to this room, refilled each room.
     S.items = 1 << IT_HANDS;
     for (int i = 0; i <= idx; i++) if (ROOMS[i].item) S.items |= 1 << ROOMS[i].item;
-    S.ammo[IT_PISTOL] = 3;
+    S.ammo[IT_PISTOL] = 3 + districtOf(idx);        // one more dart in Null Harbor
     S.ammo[IT_DECOY] = 2;
     S.ammo[IT_CHAFF] = 2;
     if (S.cardX == 0xFF) S.hasCard = true;          // no keycard here
-    if (r.nGuards && (r.guards[0].n >> 4) == GT_BOSS) { S.ammo[IT_PISTOL] = 9; S.ammo[IT_CHAFF] = 4; }
+    if (idx == BOSS_ROOM) { S.ammo[IT_PISTOL] = 9; S.ammo[IT_CHAFF] = 4; }
     S.chaffTimer = 0; S.camo = CAMO_OFF;
     S.equip = IT_HANDS;
     if (r.item) {
@@ -609,6 +609,14 @@ void tick(uint8_t held, uint8_t pressed, uint8_t released) {
     useItem(pressed, released, held);          // B uses what's equipped
     dragBody();
 
+    // Out of chaff or darts, the Archivist drops you a pack where he stands. It
+    // takes the keycard's place: his room has none.
+    if (S.room == BOSS_ROOM && S.hasCard && (!S.ammo[IT_CHAFF] || !S.ammo[IT_PISTOL])) {
+        S.cardX = S.g[0].x >> 8; S.cardY = S.g[0].y >> 8;
+        S.hasCard = false;
+        say(S.ammo[IT_CHAFF] ? "HE DROPPED DARTS" : "HE DROPPED CHAFF");
+    }
+
     // Camo hides you from everyone while you keep still. Sneaking, it still
     // fools cameras and drones; walking shows you to all of them.
     S.camo = S.equip != IT_CAMO ? CAMO_OFF : !S.p.moving ? CAMO_STILL : S.p.crouch ? CAMO_SNEAK : CAMO_OFF;
@@ -629,7 +637,13 @@ void tick(uint8_t held, uint8_t pressed, uint8_t released) {
     // Keycard and exit.
     int cx = S.cardX * TILE + 128, cy = S.cardY * TILE + 128;
     if (!S.hasCard && dist2(S.p.x - cx, S.p.y - cy) < 110 * 110) {
-        S.hasCard = true; S.snd |= SND_CARD; say("KEYCARD");
+        S.hasCard = true; S.snd |= SND_CARD;
+        say("KEYCARD");
+        if (S.room == BOSS_ROOM) {
+            S.msg = "RESUPPLIED";                  // whichever ran out, or both
+            if (!S.ammo[IT_CHAFF]) S.ammo[IT_CHAFF] = 1;
+            if (!S.ammo[IT_PISTOL]) S.ammo[IT_PISTOL] = 3;
+        }
     }
     if (S.crystX != 0xFF && !S.hasCrystal &&
         dist2(S.p.x - (S.crystX * TILE + 128), S.p.y - (S.crystY * TILE + 128)) < 110 * 110) {

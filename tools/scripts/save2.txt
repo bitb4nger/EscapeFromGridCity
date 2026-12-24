@@ -1,0 +1,7 @@
+# After save1.txt, with the same card image.
+wait 10
+snap title_loaded
+say O
+tap A
+wait 6
+snap map_loaded

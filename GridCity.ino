@@ -69,26 +69,39 @@ static void playSounds(uint16_t bits) {
 // (v0.3 saves load unchanged: their top bits are clear.)
 
 // Version 3 grew from 16 rooms to 32 and keeps a few counts for someone
-// who likes to know things about you. A version 2 save is copied in.
+// who likes to know things about you.
 struct SaveData {
     uint8_t  best[MAX_ROOMS];
     uint16_t catches;               // times caught, ever
     uint16_t kos;                   // guards knocked out, ever
     uint16_t clears;                // rooms cleared, ever
-    uint16_t spare;
+    uint16_t serial;                // goes up with every save: the newer of two wins
 };
 static const uint8_t CRYSTAL_BIT = 0x80;
 static const uint8_t SAVE_VERSION = 3;
 static const uint32_t MAGIC = save::magic("EGCY");
 static SaveData saved;
 static bool dirty;
-// Save diagnostics, on the title screen: where the save came from at
-// power-on (0 nothing, 2 a v0.3-v0.42 save copied in, 3 this format) and
-// whether a write to flash ever failed.
-static uint8_t saveFrom;
-static bool saveFailed;
+static bool saveFailed;           // neither the card nor the flash took it (the title says so)
 
 // ---------------------------------------------------------------------------
+
+// The save goes in GRIDCITY.SAV on the SD card. The console's own two save pages
+// are shared by every game, so other games' saves push this one out: they are
+// only for when the card has no save file.
+static void storeSave() {
+    saved.serial++;
+    saveFailed = !cardStore(&saved, sizeof saved) && !save::store(MAGIC, SAVE_VERSION, saved);
+    dirty = saveFailed;
+}
+
+static void loadSave() {
+    save::load(MAGIC, SAVE_VERSION, saved);
+    SaveData c;
+    if (!cardLoad(&c, sizeof c)) return;
+    if ((int16_t)(c.serial - saved.serial) > 0) saved = c;
+    else dirty = true;                    // a new save file: what the flash had goes in it
+}
 
 static uint8_t lastLevel;
 static uint8_t district;          // the map being shown (DISTRICTS), and its colours
@@ -304,9 +317,10 @@ static bool debugHook(char cmd, const char *args) {
     }
     case 'O': {                          // O: forget the save in RAM and load it again, as a power-on does
         memset(&saved, 0, sizeof saved);
-        char b[48];
-        bool ok = save::load(MAGIC, SAVE_VERSION, saved);
-        snprintf(b, sizeof b, "reload=%d best=%d,%d,%d,%d clears=%u", ok, saved.best[0], saved.best[1], saved.best[2], saved.best[3], saved.clears);
+        char b[64];
+        loadSave();
+        bool ok = cardSaves();
+        snprintf(b, sizeof b, "card=%d best=%d,%d,%d,%d clears=%u", ok, saved.best[0], saved.best[1], saved.best[2], saved.best[3], saved.clears);
         dbg::print(b); dbg::print("\n");
         return true;
     }
@@ -337,13 +351,9 @@ void setup() {
     pal::init(PALETTE);
     pal::setCycling(false);           // slots 14 and 15 are ordinary colours here
     audio::begin(SOUNDS, sizeof(SOUNDS) / sizeof(SOUNDS[0]));
-    if (save::load(MAGIC, SAVE_VERSION, saved)) saveFrom = 3;
-    else {
-        const uint8_t *old = (const uint8_t *)save::read(MAGIC, 2, 16);    // v0.3 - v0.42
-        if (old) { memcpy(saved.best, old, 16); dirty = true; saveFrom = 2; }
-    }
     gfx_wait();
     cardScan();                       // before the first flush: the card shares the panel's bus
+    loadSave();
     chgame.setFrameRate(EGC_FPS);
     toTitle();
 #if CHGAME_DEBUG
@@ -358,6 +368,7 @@ void loop() {
     dbg::markUpdateStart();
     uint8_t held = chgame.buttons(), hit = chgame.justPressedMask();
     static uint8_t was;
+    static uint32_t pausedAt;                 // when START last paused, for its double tap
     uint8_t let = was & ~held;                // released this frame
     was = held;
     uint32_t f = chgame.frameCount;
@@ -382,7 +393,7 @@ void loop() {
         break;
     }
     case PLAY:
-        if (hit & START_BUTTON) { S.screen = PAUSE; break; }
+        if (hit & START_BUTTON) { S.screen = PAUSE; pausedAt = f; break; }
         if ((hit & SELECT_BUTTON) && S.items != 1) {   // hold SELECT: the item menu
             S.screen = ITEMS; S.menuSel = S.equip; S.aiming = false;
             audio::sfx(FX_MENU);
@@ -411,7 +422,11 @@ void loop() {
         }
         break;
     case PAUSE:
-        if (hit & START_BUTTON) S.screen = PLAY;
+        if (hit & START_BUTTON) {
+            S.screen = PLAY;
+            // A double tap (inside 0.4 s) puts everything away, an aimed pistol too.
+            if (f - pausedAt < 12) { S.equip = IT_HANDS; S.aiming = false; }
+        }
         else if (hit & B_BUTTON) toMap();
         break;
     case ITEMS: {
@@ -452,9 +467,10 @@ void loop() {
         // The ending.
         if (endStep == 1) {
             if (endChoice == 1) {                                      // YES: he goes, and so does it all
+                uint16_t n = saved.serial;
                 memset(&saved, 0, sizeof saved);
-                save::store(MAGIC, SAVE_VERSION, saved);
-                dirty = false;
+                saved.serial = n;                                      // still the newest
+                dirty = true;
                 endStep = 3;
             } else endStep = 2;
             endingPage();
@@ -485,19 +501,13 @@ void loop() {
 
     gfx_wait();
     dbg::markRenderStart();
-    if (dirty) { dirty = !save::store(MAGIC, SAVE_VERSION, saved); if (dirty) saveFailed = true; }
+    if (dirty) storeSave();
     pal::commit();
     switch (S.screen) {
     case TITLE: {
         renderTitle(f);
-        // SAVE 3 05: loaded this format, five rooms cleared. OFF: saving is
-        // switched off (image too big); FAIL: a write didn't stick.
-        char b[16] = "SAVE 0 00";
-        uint8_t n = 0;
-        for (uint8_t i = 0; i < ROOM_COUNT; i++) if (rankOf(i)) n++;
-        b[5] = '0' + saveFrom; b[7] = '0' + n / 10; b[8] = '0' + n % 10;
-        bool bad = saveFailed || !save::available();
-        text35(2, 112, saveFailed ? "SAVE FAIL" : bad ? "SAVE OFF" : b, bad ? C_ALERT : C_GRAY);
+        text35(2, 112, saveFailed ? "SAVE FAIL" : cardSaves() ? "CARD SAVE" : cardFound() ? "NO SAV FILE" : "NO CARD",
+               saveFailed ? C_ALERT : cardSaves() ? C_PLAYER : C_GRAY);
         break;
     }
     case SELECT: renderSelect(mapSel, saved.best, f, district, harbourOpen()); break;
