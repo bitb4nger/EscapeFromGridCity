@@ -263,7 +263,7 @@ static void keycard(uint32_t frame, bool xray) {
         return;
     }
     gfx_hline(x - k / 3, SY(X, Y) + 1, 2 * (k / 3) + 1, C_GRID);   // its shadow
-    if (S.room == BOSS_ROOM) { sprite(ICONS[IT_CHAFF], x, y + 3, false, REMAP_ICON, false); return; }   // the dropped chaff
+    if (S.room == BOSS_ROOM) { sprite(ICONS[S.ammo[IT_CHAFF] ? IT_PISTOL : IT_CHAFF], x, y + 3, false, REMAP_ICON, false); return; }   // his dropped pack
     int16_t p[8] = { (int16_t)(x * 16), (int16_t)((y - k) * 16), (int16_t)((x + k) * 16), (int16_t)(y * 16),
                      (int16_t)(x * 16), (int16_t)((y + k) * 16), (int16_t)((x - k) * 16), (int16_t)(y * 16) };
     fillConvex(p, 4, C_YELLOW);
@@ -809,7 +809,11 @@ void renderClear(uint8_t best, int8_t log, bool crystalNew) {
     text35(12, 62, "BEST", C_GRAY);   text35(52, 62, rankName(best), C_YELLOW);
 
     gfx_rect(86, 30, 30, 36, C_YELLOW);
-    gfx_textScaled(92, 34, rankName(S.rank), C_YELLOW, 4);
+    // The rank, big: 3x5 bits a letter, D to S, top row in the top bits. (The
+    // library's scaled text would bring in a whole second font.)
+    static const uint16_t RANK[6] = { 0, 0x6B6E, 0x3923, 0x6BAE, 0x2BED, 0x388E };
+    for (int i = 0; i < 15; i++)
+        if (RANK[S.rank] & (0x4000 >> i)) gfx_fillRect(92 + i % 3 * 6, 33 + i / 3 * 6, 6, 6, C_YELLOW);
 
     int x = 12;
     if (S.ghost)  { gfx_rect(x, 76, 30, 10, C_PLAYER); text35(x + 4, 79, "GHOST", C_PLAYER); x += 34; }

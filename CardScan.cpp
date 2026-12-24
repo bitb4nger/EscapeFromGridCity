@@ -1,6 +1,5 @@
-// The SD card's game list (see CardScan.h). CHSd's FAT reader is read-only;
-// every call reads over SPI1, which the panel shares, so this runs only
-// before the first frame is flushed (from setup, after gfx_wait()).
+// The SD card's game list and the save on it (see CardScan.h). Every call uses
+// SPI1, which the panel shares: only between gfx_wait() and the next flush.
 
 #include <Arduino.h>
 #include <CHGfx.h>
@@ -8,6 +7,7 @@
 #include <Fat.h>
 #include <string.h>
 #include "CardScan.h"
+#include "SdWrite.h"
 
 static const uint8_t MAX_TITLES = 8;
 static char titles[MAX_TITLES][20];
@@ -16,6 +16,7 @@ static uint8_t *buf;                     // gfx_chunkScratch(): idle before the 
 static uint8_t blk[512] __attribute__((aligned(4)));
 static fat::File sub[4];                 // folders under GAMES/, looked in next
 static uint8_t nSub;
+static uint32_t saveLba;                 // the save file's block on the card, or 0
 
 // A CHG file's header holds its title at 0x20 (spec/chg.md).
 static bool onEntry(const char *name, const fat::File &f, bool isDir, void *) {
@@ -40,6 +41,8 @@ uint8_t cardScan() {
     buf = gfx_chunkScratch();
     if (fat::mount(buf) < 0) return 0;
     fat::File games;
+    fat::Run r[1];
+    if (!fat::find("GRIDCITYSAV", games, buf) && fat::runs(games, r, 1, buf) == 1) saveLba = r[0].lba;
     if (fat::folder("GAMES      ", games, buf) < 0) return 0;
     fat::list(games, onEntry, nullptr, buf);
     uint8_t n = nSub;
@@ -50,3 +53,29 @@ uint8_t cardScan() {
 
 uint8_t cardCount() { return nTitles; }
 const char *cardTitle(uint8_t i) { return i < nTitles ? titles[i] : ""; }
+
+// The save file is one block: "EGCYSAV3", then the data. Its place on the card
+// was found at start-up, so the block is read and its name checked before every
+// write: a card swapped since then is never written to.
+static const char SAVE_NAME[] = "EGCYSAV3";
+
+static bool saveBlock() {
+    return saveLba && sd::read(saveLba, blk) && !memcmp(blk, SAVE_NAME, 8);
+}
+
+bool cardLoad(void *data, uint16_t size) {
+    if (!saveBlock()) { saveLba = 0; return false; }
+    memcpy(data, blk + 8, size);
+    return true;
+}
+
+bool cardStore(const void *data, uint16_t size) {
+    if (saveBlock()) {
+        memcpy(blk + 8, data, size);
+        if (sdWrite(saveLba, blk) && saveBlock() && !memcmp(blk + 8, data, size)) return true;
+    }
+    saveLba = 0;                         // gone or failing: not again until the next start
+    return false;
+}
+
+bool cardSaves() { return saveLba != 0; }

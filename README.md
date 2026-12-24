@@ -14,7 +14,7 @@ reach the exit pad, and don't get seen.
 
 ![screenshots](docs/media/screenshots.png)
 
-Version 0.54 has twelve rooms (VR-01 to VR-12) on a city map, four items,
+Version 0.55 has twelve rooms (VR-01 to VR-12) on a city map, five items,
 security cameras, and bodies you can drag out of sight. The camera is
 zoomed to 2x and follows you; walls between you and the camera turn into
 dotted wireframes; an alert pulls the camera back to show the whole room.
@@ -22,8 +22,7 @@ Seven rooms hide a data crystal; bring them all out to open a secret room.
 Clear that, and a second district opens: Null Harbor, ten more rooms with
 drones, dogs, heavies and snipers, and someone waiting at the end of it.
 Radio calls between rooms tell a story that doesn't stay put.
-It was built and tested in the CHGame simulator. It hasn't been run on a
-real CHGame yet.
+It's playtested on real CHGames (Rev0), sound included.
 
 ## Controls
 
@@ -56,11 +55,6 @@ real CHGame yet.
   wireframe with a solid footprint on the floor, so you can always see
   yourself and where the wall stands. Guards behind a wall are drawn
   as dotted outlines.
-- **Radio calls** are `CALLS` in `Rooms.h`; a room's call is heard once
-  (bit 6 of its save byte). The Archivist's reading is put together at
-  run time from the save and `CardScan.cpp`'s titles (`readMind()`), with
-  a few `put()`/`num()` helpers rather than `snprintf`, which would pull
-  about 5 KB of printf into the release build.
 - **Characters** come in two sizes. At 2x they are 10×22 pixel sprites with
   a walk, a crouch and a crouch-walk, plus poses for the knife swing,
   aiming and dragging a body. Guards turn their heads while they look around.
@@ -127,7 +121,8 @@ games on your SD card**, by title. In the room he sweeps his gaze from
 between the pillars; if it touches you, he has read you. He sees every dart
 coming and blinks to another pillar, unless chaff is jamming him: three
 darts under chaff bring him down. The room hands out 9 darts and 4 chaff.
-Throw your last chaff and he drops another where he stands, every time.
+Run out of either and he drops a pack where he stands, every time: one
+chaff, or three darts.
 
 **The ending asks a real question.** With every crystal from both
 districts (7 + 3), you're offered a choice, and one answer **really erases
@@ -135,28 +130,25 @@ your save**. It says so on screen before you choose.
 
 ## Saving
 
-The save (version 3) holds a byte per room (best rank, and the crystal
-bit) for up to 32 rooms, and counts of times caught, guards knocked out
-and rooms cleared. A version 2 save (v0.3 to v0.42) is copied in the first
-time v0.43 starts.
+Your best ranks, crystals and counts are saved every time you clear a room
+or get caught. **Put `GRIDCITY.SAV` in the top folder of your SD card (not
+in `GAMES`)** and the save goes there, where it's safe from other games.
+Copy it once and leave it: copying the blank file again wipes the save.
+Updating the game doesn't touch it.
 
-The title screen shows the city on patrol: a guard, a dog, a drone, a
-heavy and a sniper, each with its sight cone. It also shows the save's state, above PRESS A: `SAVE 3 05`
-(loaded this format at power-on, five rooms cleared), `SAVE 2 ..` (a v0.3
-to v0.42 save copied in), `SAVE 0 ..` (nothing found at power-on),
-`SAVE FAIL` (a write to flash didn't stick) or `SAVE OFF` (the image is too
-big for the save pages). It went in after a save was lost once on a Rev0
-board and couldn't be reproduced; `say O` reloads the save in the
-simulator.
+Without that file the save goes in the console's own memory. That holds only
+the last two saves of *any* game, so playing something else can erase it.
+
+The title screen says which one you have: `CARD SAVE`, `NO CARD SAVE`, or
+`SAVE FAIL` if neither would take it. The first start with the file copies
+in whatever save the console still has.
 
 ## The SD card
 
 At start-up the game reads the titles of the other games on the SD card
 (`GAMES/*.CHG` and one level of folders, from each file's header;
 `CardScan.cpp`, using CHSd's read-only FAT reader). Someone will have
-something to say about them. No card, or a card it can't read, is fine. In
-the simulator, pass a card image: `chgame run SCRIPT OUT --card IMG`
-(CHSd's `tools/fatimg.py build` makes one).
+something to say about them. No card, or a card it can't read, is fine.
 
 ## The camera
 
@@ -225,10 +217,6 @@ and chaff blinds them for a few seconds. Nothing can knock them out.
 | VR-11 | The watchtower: two cameras over a field of pillars, two patrols |
 | VR-12 | Everything at once: three guards, two cameras, two lasers |
 
-I checked every room for things I can test without playing it: it can be
-finished, and nobody sees you at the start. I didn't tune the
-difficulty, so expect some rooms to be too easy or too hard.
-
 ## Files
 
 | File | What |
@@ -242,7 +230,10 @@ difficulty, so expect some rooms to be too easy or too hard.
 | `tools/cart.py` | the box art in the SD menu: run `chgame boxart` to redraw `docs/cart.png` (`chgame export` puts it in the CHG file) |
 | `docs/media/` | screenshots, GIFs and a 16:9 thumbnail (`thumbnail_16x9.png`) for sharing |
 | `tools/sprites.py` | the sprites as text art: the small sheet, and the 2x sheet built from shared parts (head, torso, legs). Run it to regenerate `Sprites.h`, `docs/sprites.png` and `docs/sprites2x.png` |
-| `tools/scripts/*.txt` | simulator scripts: `crystals.txt` (pick up, results, logs, map, VR-00, the ending), `crystal_gif.txt`, `fixes.txt`, `stage1.txt` (chaff, camo, the card's games: run with `--card`), `harbor.txt` (Null Harbor), `v054.txt` (double-tap START, dropped chaff, the fourth dart), `story.txt` (calls, the Archivist, the ending: run with `--card`), `tests.txt` (takedown, keycard, exit, lasers, perf), `items.txt` (each item and the item menu), `v03.txt` (city map, dragging, cameras), `rooms.txt` (every room), `camera.txt` (follow, x-ray walls, the alert zoom), `poses.txt` (the 2x poses in play), `detect.txt`, `gameplay.txt` and `items_gif.txt` (the GIFs) |
+| `CardScan.h/.cpp` | the SD card: the other games' titles, and the save file |
+| `SdWrite.h` | writes one block to the card (CHSd only reads) |
+| `GRIDCITY.SAV` | the blank save file for the SD card |
+| `tools/scripts/` | simulator scripts, and [notes on testing](tools/scripts/README.md) |
 
 ## Making a room
 
@@ -288,14 +279,10 @@ so put it next to a back wall.
 - In an alert, two palette slots (floor grid and background) turn red, so
   the effect costs nothing to draw.
 
-## Size and speed (simulator measurements)
+## Size
 
-- Flash: about 29 KB of 50.9 KB. RAM: 12.0 KB of 18.4 KB.
-- Estimated render time on the device: about 12–22 ms per frame on average,
-  out of the 33 ms budget at 30 fps. VR-11 (nine pillars, two cameras) is
-  the heaviest room. The simulator's maximum estimates
-  sometimes reach 30–50 ms. That's probably host timing noise, but check it
-  on hardware.
+Nearly full: the program is 50,372 B, and saving to the console's memory
+needs it at 50,432 B or less. Static RAM is 13.8 KB of 18.4 KB.
 
 ## Building and uploading
 
@@ -311,28 +298,11 @@ With the CHGame repo's tools installed (`pip install -e .[sim]` in its root):
 ```bash
 chgame --sketch path/to/GridCity build              # size report
 chgame --sketch path/to/GridCity upload             # over USB
-chgame --sketch path/to/GridCity run tools/scripts/tests.txt out/tests   # simulator
 ```
 
 Or open `GridCity.ino` in the Arduino IDE with the CHGame board selected
 and upload.
 
-For the SD menu, copy `GRIDCITY.CHG` to the card. `GridCity.chgame` is
+For the SD menu, copy `GRIDCITY.CHG` to the card's `GAMES` folder, and
+`GRIDCITY.SAV` to its top folder the first time. `GridCity.chgame` is
 the shareable cart.
-
-Debug commands for scripts (simulator or a `--debug` build): `say G`
-prints the state, `say W x y` warps you, `say R n` starts room n, and
-`say U g x y f` parks guard g on a tile facing f, and `say C n` marks the
-first n rooms cleared, for testing the map. `say R n` skips the room's
-radio call; `say V n` plays it. `say X n` gives the first n crystals,
-`say E n` equips item n, `say Y` prints the card's games and the save's
-counts, and `say Z` knocks the Archivist out. Note that P, Q, S, K, L
-and N are taken by the library's protocol.
-
-## Next steps
-
-1. Play-test and tune all twelve rooms on the device, and check frame time in VR-11.
-2. Knocking on walls to lure a guard, and guards that radio in when they find a body.
-3. Guards that shoot during an alert, with player HP, instead of an instant catch.
-4. Comms screens between rooms for the story (the stranger on 915.0).
-5. LoRa co-op: player 2 runs the cameras.

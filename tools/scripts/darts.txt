@@ -1,0 +1,80 @@
+# NH-11: fire all nine darts; the Archivist drops more.
+tap A
+wait 2
+say R 23
+wait 2
+say E 2
+say W 1 7
+say U 0 6 3 0
+hold B
+wait 3
+release
+wait 3
+say W 1 7
+say U 0 6 3 0
+hold B
+wait 3
+release
+wait 3
+say W 1 7
+say U 0 6 3 0
+hold B
+wait 3
+release
+wait 3
+say W 1 7
+say U 0 6 3 0
+hold B
+wait 3
+release
+wait 3
+say W 1 7
+say U 0 6 3 0
+hold B
+wait 3
+release
+wait 3
+say W 1 7
+say U 0 6 3 0
+hold B
+wait 3
+release
+wait 3
+say W 1 7
+say U 0 6 3 0
+hold B
+wait 3
+release
+wait 3
+say W 1 7
+say U 0 6 3 0
+hold B
+wait 3
+release
+wait 3
+say W 1 7
+say U 0 6 3 0
+hold B
+wait 3
+release
+wait 3
+say G
+snap no_darts
+say U 0 3 6 64
+say W 5 4
+wait 2
+snap pack
+say U 0 3 3 160
+say W 6 3
+say G
+wait 2
+say W 6 6
+wait 2
+say W 3 6
+wait 2
+say W 6 3
+wait 2
+say W 3 3
+wait 3
+say G
+snap resupplied
