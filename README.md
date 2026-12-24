@@ -14,7 +14,7 @@ reach the exit pad, and don't get seen.
 
 ![screenshots](docs/media/screenshots.png)
 
-Version 0.53 has twelve rooms (VR-01 to VR-12) on a city map, four items,
+Version 0.54 has twelve rooms (VR-01 to VR-12) on a city map, four items,
 security cameras, and bodies you can drag out of sight. The camera is
 zoomed to 2x and follows you; walls between you and the camera turn into
 dotted wireframes; an alert pulls the camera back to show the whole room.
@@ -34,6 +34,7 @@ real CHGame yet.
 | B | Use the equipped item (with bare hands: a takedown from behind) |
 | Hold SELECT | Item menu (pauses the game). Up and down to choose; let go of SELECT to equip it. |
 | START | Pause: an overhead map of the room, live (walls, the exit, the keycard and crystal, lasers, cameras, every enemy with a tick the way it faces, and you, blinking). B goes back to the city map. |
+| START, double tap | Back to your hands: puts away whatever is equipped, an aimed pistol too, without firing |
 | START, held 3 s | Back to the SD menu |
 
 ## How it plays
@@ -126,6 +127,7 @@ games on your SD card**, by title. In the room he sweeps his gaze from
 between the pillars; if it touches you, he has read you. He sees every dart
 coming and blinks to another pillar, unless chaff is jamming him: three
 darts under chaff bring him down. The room hands out 9 darts and 4 chaff.
+Throw your last chaff and he drops another where he stands, every time.
 
 **The ending asks a real question.** With every crystal from both
 districts (7 + 3), you're offered a choice, and one answer **really erases
@@ -190,7 +192,7 @@ refills at the start of every room.
 |---|---|---|
 | Hands | from the start | Takedown from behind a guard who isn't chasing you. Next to a knocked-out guard, B picks him up to drag him; B again drops him. Dragging is slow. |
 | Knife | VR-03 | KOs a guard in front of you from any side, even one chasing you, but you have to be close |
-| Pistol (3 tranquilizer darts) | VR-04 | Hold B to aim: a laser sight comes up and swings toward whatever direction you hold on the D-pad, and brackets lock onto a guard in its path. Release B to fire. It's suppressed, but guards nearby still hear it. |
+| Pistol (3 tranquilizer darts, 4 in Null Harbor) | VR-04 | Hold B to aim: a laser sight comes up and swings toward whatever direction you hold on the D-pad, and brackets lock onto a guard in its path. Release B to fire. It's suppressed, but guards nearby still hear it. |
 | Decoy (2) | VR-06 | Throws a beeper up to a tile and a half ahead. For 8 s it pulls in any patrolling guard within 3.5 tiles. The first guard to reach it breaks it. |
 | Chaff | VR-09 | Throw it and every camera goes to static and every laser goes dark for 5 seconds. Guards aren't affected. Two per room. |
 | Camo | all 7 data crystals | While it's equipped and you stand still, you fade to a shimmer: guards see you only from close up, and cameras not at all. Sneaking, it flickers: cameras and drones still miss you, but guards, dogs, heavies and snipers see you as usual. Walking shows you to everything. |
@@ -240,7 +242,7 @@ difficulty, so expect some rooms to be too easy or too hard.
 | `tools/cart.py` | the box art in the SD menu: run `chgame boxart` to redraw `docs/cart.png` (`chgame export` puts it in the CHG file) |
 | `docs/media/` | screenshots, GIFs and a 16:9 thumbnail (`thumbnail_16x9.png`) for sharing |
 | `tools/sprites.py` | the sprites as text art: the small sheet, and the 2x sheet built from shared parts (head, torso, legs). Run it to regenerate `Sprites.h`, `docs/sprites.png` and `docs/sprites2x.png` |
-| `tools/scripts/*.txt` | simulator scripts: `crystals.txt` (pick up, results, logs, map, VR-00, the ending), `crystal_gif.txt`, `fixes.txt`, `stage1.txt` (chaff, camo, the card's games: run with `--card`), `harbor.txt` (Null Harbor), `story.txt` (calls, the Archivist, the ending: run with `--card`), `tests.txt` (takedown, keycard, exit, lasers, perf), `items.txt` (each item and the item menu), `v03.txt` (city map, dragging, cameras), `rooms.txt` (every room), `camera.txt` (follow, x-ray walls, the alert zoom), `poses.txt` (the 2x poses in play), `detect.txt`, `gameplay.txt` and `items_gif.txt` (the GIFs) |
+| `tools/scripts/*.txt` | simulator scripts: `crystals.txt` (pick up, results, logs, map, VR-00, the ending), `crystal_gif.txt`, `fixes.txt`, `stage1.txt` (chaff, camo, the card's games: run with `--card`), `harbor.txt` (Null Harbor), `v054.txt` (double-tap START, dropped chaff, the fourth dart), `story.txt` (calls, the Archivist, the ending: run with `--card`), `tests.txt` (takedown, keycard, exit, lasers, perf), `items.txt` (each item and the item menu), `v03.txt` (city map, dragging, cameras), `rooms.txt` (every room), `camera.txt` (follow, x-ray walls, the alert zoom), `poses.txt` (the 2x poses in play), `detect.txt`, `gameplay.txt` and `items_gif.txt` (the GIFs) |
 
 ## Making a room
 

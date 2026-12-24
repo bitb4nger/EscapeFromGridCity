@@ -233,10 +233,12 @@ static void block(int tx, int ty) {
 
 static void exitPad(uint32_t frame) {
     int X = S.exitX * TILE, Y = S.exitY * TILE;
-    int16_t p[8] = { (int16_t)sx16(X + 128, Y + 32),  (int16_t)sy16(X + 128, Y + 32, 0),
-                     (int16_t)sx16(X + 224, Y + 128), (int16_t)sy16(X + 224, Y + 128, 0),
-                     (int16_t)sx16(X + 128, Y + 224), (int16_t)sy16(X + 128, Y + 224, 0),
-                     (int16_t)sx16(X + 32, Y + 128),  (int16_t)sy16(X + 32, Y + 128, 0) };
+    int16_t p[8];
+    for (int i = 0; i < 4; i++) {                      // the middles of an inset square's sides
+        static const uint8_t D[4] = { 128, 224, 128, 32 };
+        int px = X + D[i], py = Y + D[(i + 3) & 3];
+        p[i * 2] = (int16_t)sx16(px, py); p[i * 2 + 1] = (int16_t)sy16(px, py, 0);
+    }
     uint8_t c = S.hasCard ? C_EXIT : C_GRAY;
     fillConvex(p, 4, c, (frame >> 3) & 1);
     for (int i = 0; i < 4; i++) {
@@ -254,11 +256,14 @@ static void keycard(uint32_t frame, bool xray) {
     int x = SX(X, Y), y = SY(X, Y, z);
     int k = zs(3);
     if (xray) {
-        cline(x, y - k, x + k, y, C_YELLOW, true); cline(x + k, y, x, y + k, C_YELLOW, true);
-        cline(x, y + k, x - k, y, C_YELLOW, true); cline(x - k, y, x, y - k, C_YELLOW, true);
+        for (int i = -1; i < 2; i += 2) {              // the diamond's top edges, then its bottom ones
+            cline(x - k, y, x, y + i * k, C_YELLOW, true);
+            cline(x, y + i * k, x + k, y, C_YELLOW, true);
+        }
         return;
     }
     gfx_hline(x - k / 3, SY(X, Y) + 1, 2 * (k / 3) + 1, C_GRID);   // its shadow
+    if (S.room == BOSS_ROOM) { sprite(ICONS[IT_CHAFF], x, y + 3, false, REMAP_ICON, false); return; }   // the dropped chaff
     int16_t p[8] = { (int16_t)(x * 16), (int16_t)((y - k) * 16), (int16_t)((x + k) * 16), (int16_t)(y * 16),
                      (int16_t)(x * 16), (int16_t)((y + k) * 16), (int16_t)((x - k) * 16), (int16_t)(y * 16) };
     fillConvex(p, 4, C_YELLOW);

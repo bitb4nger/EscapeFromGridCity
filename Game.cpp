@@ -217,11 +217,11 @@ void loadRoom(uint8_t idx) {
     // Items: everything handed out up to this room, refilled each room.
     S.items = 1 << IT_HANDS;
     for (int i = 0; i <= idx; i++) if (ROOMS[i].item) S.items |= 1 << ROOMS[i].item;
-    S.ammo[IT_PISTOL] = 3;
+    S.ammo[IT_PISTOL] = 3 + districtOf(idx);        // one more dart in Null Harbor
     S.ammo[IT_DECOY] = 2;
     S.ammo[IT_CHAFF] = 2;
     if (S.cardX == 0xFF) S.hasCard = true;          // no keycard here
-    if (r.nGuards && (r.guards[0].n >> 4) == GT_BOSS) { S.ammo[IT_PISTOL] = 9; S.ammo[IT_CHAFF] = 4; }
+    if (idx == BOSS_ROOM) { S.ammo[IT_PISTOL] = 9; S.ammo[IT_CHAFF] = 4; }
     S.chaffTimer = 0; S.camo = CAMO_OFF;
     S.equip = IT_HANDS;
     if (r.item) {
@@ -555,6 +555,13 @@ static void useItem(uint8_t pressed, uint8_t released, uint8_t held) {
             S.ammo[IT_CHAFF]--;
             S.chaffTimer = CHAFF_FRAMES;
             S.snd |= SND_CHAFF; say("CHAFF");
+            if (S.room == BOSS_ROOM && !S.ammo[IT_CHAFF]) {
+                // Your last one jams the Archivist into dropping another where he
+                // stands. It takes the keycard's place: his room has none.
+                S.cardX = S.g[0].x >> 8; S.cardY = S.g[0].y >> 8;
+                S.hasCard = false;
+                S.msg = "HE DROPPED CHAFF";
+            }
         } else if (pressed & 2) { say("NO CHAFF"); S.snd |= SND_LOCKED; }
         break;
     case IT_DECOY:
@@ -629,7 +636,9 @@ void tick(uint8_t held, uint8_t pressed, uint8_t released) {
     // Keycard and exit.
     int cx = S.cardX * TILE + 128, cy = S.cardY * TILE + 128;
     if (!S.hasCard && dist2(S.p.x - cx, S.p.y - cy) < 110 * 110) {
-        S.hasCard = true; S.snd |= SND_CARD; say("KEYCARD");
+        S.hasCard = true; S.snd |= SND_CARD;
+        say("KEYCARD");
+        if (S.room == BOSS_ROOM) { S.ammo[IT_CHAFF]++; S.msg = "NEW: CHAFF"; }
     }
     if (S.crystX != 0xFF && !S.hasCrystal &&
         dist2(S.p.x - (S.crystX * TILE + 128), S.p.y - (S.crystY * TILE + 128)) < 110 * 110) {

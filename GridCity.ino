@@ -358,6 +358,7 @@ void loop() {
     dbg::markUpdateStart();
     uint8_t held = chgame.buttons(), hit = chgame.justPressedMask();
     static uint8_t was;
+    static uint32_t pausedAt;                 // when START last paused, for its double tap
     uint8_t let = was & ~held;                // released this frame
     was = held;
     uint32_t f = chgame.frameCount;
@@ -382,7 +383,7 @@ void loop() {
         break;
     }
     case PLAY:
-        if (hit & START_BUTTON) { S.screen = PAUSE; break; }
+        if (hit & START_BUTTON) { S.screen = PAUSE; pausedAt = f; break; }
         if ((hit & SELECT_BUTTON) && S.items != 1) {   // hold SELECT: the item menu
             S.screen = ITEMS; S.menuSel = S.equip; S.aiming = false;
             audio::sfx(FX_MENU);
@@ -411,7 +412,11 @@ void loop() {
         }
         break;
     case PAUSE:
-        if (hit & START_BUTTON) S.screen = PLAY;
+        if (hit & START_BUTTON) {
+            S.screen = PLAY;
+            // A double tap (inside 0.4 s) puts everything away, an aimed pistol too.
+            if (f - pausedAt < 12) { S.equip = IT_HANDS; S.aiming = false; }
+        }
         else if (hit & B_BUTTON) toMap();
         break;
     case ITEMS: {
