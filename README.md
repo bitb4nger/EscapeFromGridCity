@@ -14,7 +14,7 @@ reach the exit pad, and don't get seen.
 
 ![screenshots](docs/media/screenshots.png)
 
-Version 0.55 has twelve rooms (VR-01 to VR-12) on a city map, five items,
+Version 0.56 has twelve rooms (VR-01 to VR-12) on a city map, five items,
 security cameras, and bodies you can drag out of sight. The camera is
 zoomed to 2x and follows you; walls between you and the camera turn into
 dotted wireframes; an alert pulls the camera back to show the whole room.
@@ -139,8 +139,9 @@ Updating the game doesn't touch it.
 Without that file the save goes in the console's own memory. That holds only
 the last two saves of *any* game, so playing something else can erase it.
 
-The title screen says which one you have: `CARD SAVE`, `NO CARD SAVE`, or
-`SAVE FAIL` if neither would take it. The first start with the file copies
+The title screen says which one you have: `CARD SAVE`; `NO SAV FILE` (the
+card works, but `GRIDCITY.SAV` isn't in its top folder); `NO CARD` (no card,
+or not FAT32/FAT16); or `SAVE FAIL` if nothing would take the save. The first start with the file copies
 in whatever save the console still has.
 
 ## The SD card
@@ -231,7 +232,7 @@ and chaff blinds them for a few seconds. Nothing can knock them out.
 | `docs/media/` | screenshots, GIFs and a 16:9 thumbnail (`thumbnail_16x9.png`) for sharing |
 | `tools/sprites.py` | the sprites as text art: the small sheet, and the 2x sheet built from shared parts (head, torso, legs). Run it to regenerate `Sprites.h`, `docs/sprites.png` and `docs/sprites2x.png` |
 | `CardScan.h/.cpp` | the SD card: the other games' titles, and the save file |
-| `SdWrite.h` | writes one block to the card (CHSd only reads) |
+| `SdWrite.h` | CHSd's card driver, plus writing a block |
 | `GRIDCITY.SAV` | the blank save file for the SD card |
 | `tools/scripts/` | simulator scripts, and [notes on testing](tools/scripts/README.md) |
 
@@ -281,7 +282,7 @@ so put it next to a back wall.
 
 ## Size
 
-Nearly full: the program is 50,372 B, and saving to the console's memory
+Nearly full: the program is 50,344 B, and saving to the console's memory
 needs it at 50,432 B or less. Static RAM is 13.8 KB of 18.4 KB.
 
 ## Building and uploading

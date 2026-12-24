@@ -3,8 +3,6 @@
 
 #include <Arduino.h>
 #include <CHGfx.h>
-#include <SdSpi.h>
-#include <Fat.h>
 #include <string.h>
 #include "CardScan.h"
 #include "SdWrite.h"
@@ -23,9 +21,8 @@ static bool onEntry(const char *name, const fat::File &f, bool isDir, void *) {
     if (nTitles >= MAX_TITLES) return false;
     if (isDir) { if (nSub < 4 && name[0] != '.') sub[nSub++] = f; return true; }
     if (memcmp(name + 8, "CHG", 3)) return true;
-    fat::Run r[1];
-    if (fat::runs(f, r, 1, blk) < 0 && fat::runs(f, r, 1, blk) != fat::E_FRAG) return true;
-    if (!fat::read(r, 1, 0, blk)) return true;
+    uint32_t at = fat::firstBlock(f);
+    if (!at || !sd::read(at, blk)) return true;
     char *t = titles[nTitles];
     memcpy(t, blk + 0x20, 19);
     t[19] = 0;
@@ -39,10 +36,9 @@ static bool onEntry(const char *name, const fat::File &f, bool isDir, void *) {
 uint8_t cardScan() {
     nTitles = 0; nSub = 0;
     buf = gfx_chunkScratch();
-    if (fat::mount(buf) < 0) return 0;
+    if (!sd::init() || fat::mount(buf) < 0) return 0;
     fat::File games;
-    fat::Run r[1];
-    if (!fat::find("GRIDCITYSAV", games, buf) && fat::runs(games, r, 1, buf) == 1) saveLba = r[0].lba;
+    if (!fat::find("GRIDCITYSAV", games, buf)) saveLba = fat::firstBlock(games);
     if (fat::folder("GAMES      ", games, buf) < 0) return 0;
     fat::list(games, onEntry, nullptr, buf);
     uint8_t n = nSub;
@@ -79,3 +75,4 @@ bool cardStore(const void *data, uint16_t size) {
 }
 
 bool cardSaves() { return saveLba != 0; }
+bool cardFound() { return fat::v.end != 0; }

@@ -14,3 +14,4 @@ const char *cardTitle(uint8_t i);        // 0 .. cardCount()-1, capitals, at mos
 bool cardLoad(void *data, uint16_t size);         // false: no save file on the card
 bool cardStore(const void *data, uint16_t size);  // false: not written (then cardSaves() turns false)
 bool cardSaves();
+bool cardFound();                        // there is a card, and its files can be read

@@ -506,7 +506,7 @@ void loop() {
     switch (S.screen) {
     case TITLE: {
         renderTitle(f);
-        text35(2, 112, saveFailed ? "SAVE FAIL" : cardSaves() ? "CARD SAVE" : "NO CARD SAVE",
+        text35(2, 112, saveFailed ? "SAVE FAIL" : cardSaves() ? "CARD SAVE" : cardFound() ? "NO SAV FILE" : "NO CARD",
                saveFailed ? C_ALERT : cardSaves() ? C_PLAYER : C_GRAY);
         break;
     }
