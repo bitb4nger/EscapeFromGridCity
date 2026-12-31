@@ -155,11 +155,11 @@ static bool walkTo(Guard &g, int tx, int ty, int spd) {
 // ---------------------------------------------------------------------------
 // Loading
 
-void loadMap(const char *map) {
+void loadMap(const ::Map &map) {
     for (int y = 0; y < N; y++)
         for (int x = 0; x < N; x++) {
-            char ch = map[y * N + x];
-            S.h[y][x] = (ch >= '1' && ch <= '7') ? (uint8_t)(ch - '0') : 0;
+            uint8_t t = tileAt(map, y * N + x);
+            S.h[y][x] = t <= 7 ? t : 0;
         }
 }
 
@@ -177,14 +177,14 @@ void loadRoom(uint8_t idx) {
     S.crystX = 0xFF;
     S.cardX = 0xFF;
     const RoomDef &r = ROOMS[idx];
-    loadMap(r.map);
+    loadMap(FLOORS[r.floor]);
     for (int y = 0; y < N; y++)
         for (int x = 0; x < N; x++) {
-            char ch = r.map[y * N + x];
-            if (ch == 'P') { S.p.x = x * TILE + 128; S.p.y = y * TILE + 128; S.p.face = 32; }
-            if (ch == 'K') { S.cardX = x; S.cardY = y; }
-            if (ch == 'C') { S.crystX = x; S.crystY = y; }
-            if (ch == 'E') { S.exitX = x; S.exitY = y; }
+            uint8_t t = tileAt(FLOORS[r.floor], y * N + x);
+            if (t == T_START) { S.p.x = x * TILE + 128; S.p.y = y * TILE + 128; S.p.face = 32; }
+            if (t == T_CARD) { S.cardX = x; S.cardY = y; }
+            if (t == T_CRYSTAL) { S.crystX = x; S.crystY = y; }
+            if (t == T_EXIT) { S.exitX = x; S.exitY = y; }
         }
     S.ng = r.nGuards;
     for (int i = 0; i < S.ng; i++) {

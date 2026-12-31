@@ -2,6 +2,8 @@
 #pragma once
 #include <stdint.h>
 
+struct Map;                         // a room's packed floor (Rooms.h)
+
 namespace game {
 
 constexpr int TILE  = 256;          // world units per tile
@@ -114,7 +116,7 @@ struct State {
 
 extern State S;
 
-void loadMap(const char *map);      // heights only (the title screen)
+void loadMap(const ::Map &map);       // heights only (the title screen)
 void loadRoom(uint8_t idx);
 void debugWin();                    // debug builds only (unreferenced in release)
 void tick(uint8_t held, uint8_t pressed, uint8_t released);   // one PLAY frame
