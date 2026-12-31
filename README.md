@@ -2,7 +2,8 @@
 
 A wireframe stealth game for the CHGame. You're stuck in a VR training sim:
 each room is an 8×8 isometric grid with guards on patrol. Grab the keycard,
-reach the exit pad, and don't get seen.
+reach the exit pad, and don't get seen. Data crystals hide in hard-to-reach
+corners, each holding a log; find all 7 to unlock active camo.
 
 ![gameplay](docs/gameplay.gif)
 
