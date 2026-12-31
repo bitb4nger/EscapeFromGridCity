@@ -437,6 +437,14 @@ BIG = {
 }
 
 
+def trim_top(r):
+    """Sprites are drawn up from their bottom row, so blank rows on top draw
+    nothing: leave them out of Sprites.h (the crouches had seven)."""
+    while len(r) > 1 and not r[0].strip("."):
+        r = r[1:]
+    return r
+
+
 def big_rows(name):
     r, anchor, mirror = BIG[name]
     cw = max(max(len(l) for l in r), 1)
@@ -469,7 +477,7 @@ def main():
            "// 3 highlight, 4 accent.",
            "#pragma once", "#include <stdint.h>", ""]
     for n in ORDER:
-        r = rows(n)
+        r = trim_top(rows(n))
         w, h = len(r[0]), len(r)
         data = [w, h]
         for line in r:
@@ -480,7 +488,7 @@ def main():
     out.append("")
     out.append("// The 2x sheet: roles 5 shade, 6 dark detail, 7 white, 8 laser.")
     for n in BIG:
-        r = big_rows(n)
+        r = trim_top(big_rows(n))
         w, h = len(r[0]), len(r)
         data = [w, h]
         for line in r:

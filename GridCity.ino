@@ -104,6 +104,12 @@ static void loadSave() {
 }
 
 static uint8_t lastLevel;
+static int8_t  fading;            // -1 fading out (then the title), 1 fading in, 0 not
+// Dev mode: the Konami code on the title screen (up up down down left right
+// left right B A) turns it on or off until you switch off. Every item in
+// every room, and more of what they use.
+static bool    devMode;
+static uint8_t konami;            // how much of the code has been pressed
 static uint8_t district;          // the map being shown (DISTRICTS), and its colours
 static uint8_t prevBest;          // the room's best before this clear, for the results screen
 static bool    crystalNew;        // this clear brought a crystal out
@@ -149,7 +155,8 @@ static void showDistrict(uint8_t d) {
 static void toMap() {
     S.screen = SELECT;
     // From VR-00 (cleared), on to the harbour; otherwise the room's own map.
-    showDistrict(S.room == SECRET_ROOM && harbourOpen() ? 1 : districtOf(S.room));
+    // (Never a district that's locked: after the save is erased, say.)
+    showDistrict(harbourOpen() && (S.room == SECRET_ROOM || districtOf(S.room)) ? 1 : 0);
     chgame.clearButtonState();
 }
 
@@ -168,7 +175,7 @@ static uint8_t commsWho;
 static uint32_t commsStart;
 static int8_t endStep = -1;               // the ending's page, or -1 in a room's call
 static int8_t endChoice = -1;             // on the last question: 0 NO, 1 YES
-static char reading[320];                 // what the Archivist reads in you
+static char reading[480];                 // what the Archivist reads in you
 
 static void showComms(uint8_t who, const char *text) {
     commsWho = who; commsPtr = text; commsStart = chgame.frameCount;
@@ -191,8 +198,41 @@ static uint8_t crystalsAllTotal() {
 // (Built with put()/num(), not snprintf: printf would cost the release build
 // about 5 KB.)
 static char *rp;
-static void put(const char *t) { while (*t && rp < reading + sizeof reading - 1) *rp++ = *t++; *rp = 0; }
+static void put(const char *t) { while (*t > 1 && rp < reading + sizeof reading - 1) *rp++ = *t++; *rp = 0; }   // (to \0 or \1)
 static void num(unsigned v) { char d[6]; int n = 0; do { d[n++] = '0' + v % 10; v /= 10; } while (v); while (n) { char c[2] = { d[--n], 0 }; put(c); } }
+// What he says about the other games on your card, as one string: a
+// line's keys ('|' between them), \2, the line, \1. A title holding any of
+// a line's keys gets that line. Bateske's casino games, the community's,
+// and the ones made at home.
+static const char GAMES[] =
+    "VECTOR\2TANKS. YOU HIDE IN\nARMOUR LIKE YOU\nHIDE IN THE DARK.\1"
+    "SKYLARK\2YOU'D RATHER FLY\nAWAY THAN FACE\nWHAT YOU ARE.\1"
+    "GUNN\2GUNS AND LOOT. HERE\nYOU CREEP. WHICH\nONE IS REALLY YOU?\1"
+    "BRAWL\2YOU PUNCH THROUGH\nTIME. I KEEP IT.\1"
+    "CIRCUIT\2I'VE SEEN YOUR\nWIRING. PANIC IS\nTHE RIGHT WORD.\1"
+    "THEFT\2A CAR THIEF. THE\nGUARDS WOULD LIKE\nA WORD.\1"
+    "BALL\2BOUNCING OFF WALLS.\nYOU'D KNOW ALL\nABOUT THAT.\1"
+    "EMBER\2A LITTLE FIRE.\nTHE GRID BURNS TOO.\1"
+    "JACK|POKER|SOLIT\2YOU COUNT CARDS.\nI COUNT YOU.\1"
+    "ROUL|SLOT|BINGO|CRAPS\2A GAMBLER. YOU BET\nON THIS MACHINE TOO.\1"
+    "CHE|GAMM\2TEN MOVES AHEAD?\nI PLANNED ELEVEN.\1"
+    "WORD|CROSS\2HALE PICKED EVERY\nWORD YOU HEAR.\1"
+    "MAHJ|DOMIN\2MATCHING PAIRS.\nLIKE YOU AND ECHO.\1";
+static bool anyOf(const char *t, const char *keys) {   // keys end at \2
+    char k[8];
+    while (*keys != 2) {
+        uint8_t n = 0;
+        while (*keys != 2 && *keys != '|') { if (n < 7) k[n++] = *keys; keys++; }
+        k[n] = 0;
+        if (*keys == '|') keys++;
+        if (strstr(t, k)) return true;
+    }
+    return false;
+}
+static void putTitle(const char *t) {          // at most 16 letters: one line of the call screen
+    char nm[17]; strncpy(nm, t, 16); nm[16] = 0; put(nm);
+}
+
 static void readMind() {
     rp = reading;
     put("I AM THE ARCHIVIST.\nI KEEP WHAT YOU\nFORGET. LET ME READ\nYOU, COPY 41.|CAUGHT ");
@@ -205,21 +245,28 @@ static void readMind() {
     uint8_t held = crystalsAll(), all = crystalsAllTotal();
     if (held >= all) put("EVERY CRYSTAL. YOU\nWANT TO BE WHOLE.\nHOW TOUCHING.|");
     else { put("YOU LEFT "); num(all - held); put(" PIECES\nOF YOURSELF BEHIND.\nCARELESS.|"); }
-    if (!cardCount()) put("NO OTHER GAMES ON\nYOUR CARD. I'M ALL\nYOU HAVE.|");
-    else {
-        const char *t = cardTitle(0);
-        // A favourite he recognises, if there is one.
-        for (uint8_t i = 0; i < cardCount(); i++) {
-            const char *u = cardTitle(i);
-            if (strstr(u, "VECTOR") || strstr(u, "SKYLARK")) { t = u; break; }
+    // Up to three of the other games on the card, a page each: the first
+    // three he has something to say about, else one he doesn't.
+    uint8_t said = 0;
+    uint16_t used = 0;                                  // which lines (bits)
+    for (uint8_t i = 0; i < cardCount() && said < 3; i++) {
+        const char *t = cardTitle(i), *p = GAMES;
+        for (uint8_t k = 0; *p; k++) {
+            const char *keys = p;
+            while (*p != 2) p++;
+            const char *line = ++p;
+            while (*p != 1) p++;
+            p++;
+            if ((used >> k) & 1 || !anyOf(t, keys)) continue;
+            used |= 1 << k;
+            putTitle(t); put(rp[-1] == '.' ? "\n" : ".\n"); put(line); put("|");   // (GUNN CO. has its own)
+            said++;
+            break;
         }
-        char nm[17]; strncpy(nm, t, 16); nm[16] = 0;
-        if (strstr(t, "VECTOR")) put("VECTOR ZONE. TANKS.\nYOU HIDE IN ARMOUR\nLIKE YOU HIDE IN\nTHE DARK.|");
-        else if (strstr(t, "SKYLARK")) put("SKYLARK. YOU'D RATHER\nFLY AWAY THAN FACE\nWHAT YOU ARE.|");
-        else if (strstr(t, "JACK") || strstr(t, "POKER") || strstr(t, "ROULET") || strstr(t, "SLOT") ||
-                 strstr(t, "CRAPS") || strstr(t, "BINGO") || strstr(t, "BACCAR")) {
-            put(nm); put(". A GAMBLER.\nYOU BET ON THIS\nLITTLE MACHINE TOO.|");
-        } else { put(nm); put("?\nSTRANGE TASTE.\nI'LL ALLOW IT.|"); }
+    }
+    if (!said) {
+        if (!cardCount()) put("NO OTHER GAMES ON\nYOUR CARD. I'M ALL\nYOU HAVE.|");
+        else { putTitle(cardTitle(0)); put("?\nSTRANGE TASTE.\nI'LL ALLOW IT.|"); }
     }
     put("YOU CAN'T HIT WHAT\nREADS YOU. GO ON.\nTRY.");
 }
@@ -230,6 +277,12 @@ static void startRoom(uint8_t r, bool calls = true) {
     if (district != districtOf(r)) { district = districtOf(r); districtPalette(district); }
     if (saved.best[r] & CRYSTAL_BIT) S.crystX = 0xFF;     // already yours
     if (secretOpen()) S.items |= 1 << IT_CAMO;            // every crystal: the camo
+    if (devMode) {                                        // everything, and plenty of it
+        S.items = (1 << IT_COUNT) - 1;
+        if (S.ammo[IT_PISTOL] < 6) S.ammo[IT_PISTOL] = 6;
+        S.ammo[IT_DECOY] = 4;
+        if (S.ammo[IT_CHAFF] < 4) S.ammo[IT_CHAFF] = 4;
+    }
     cameraReset();
     lastLevel = 0xFF;
     logIdx = -1; logShow = false;
@@ -374,9 +427,17 @@ void loop() {
     uint32_t f = chgame.frameCount;
 
     switch (S.screen) {
-    case TITLE:
-        if (hit & (A_BUTTON | START_BUTTON)) { audio::sfx(FX_SELECT); toMap(); }
+    case TITLE: {
+        static const uint8_t CODE[10] = { UP_BUTTON, UP_BUTTON, DOWN_BUTTON, DOWN_BUTTON, LEFT_BUTTON,
+                                          RIGHT_BUTTON, LEFT_BUTTON, RIGHT_BUTTON, B_BUTTON, A_BUTTON };
+        if (hit) {
+            if (hit & CODE[konami]) {
+                if (++konami == 10) { konami = 0; devMode = !devMode; audio::sfx(FX_CRYSTAL); break; }
+            } else konami = (hit & UP_BUTTON) ? 1 : 0;
+        }
+        if ((hit & (A_BUTTON | START_BUTTON)) && !konami) { audio::sfx(FX_SELECT); toMap(); }
         break;
+    }
     case SELECT: {
         // Left and right step through the rooms, up and down a row of four.
         int step = (hit & RIGHT_BUTTON) ? 1 : (hit & LEFT_BUTTON) ? -1 :
@@ -451,6 +512,7 @@ void loop() {
         break;
     case COMMS:
     case ENDING: {
+        if (fading) break;                                             // fading out to the title
         int len = pageLen(commsPtr);
         bool done = (int)(f - commsStart) * 2 >= len;
         if (endChoice >= 0 && done && (hit & (LEFT_BUTTON | RIGHT_BUTTON))) { endChoice ^= 1; audio::sfx(FX_MENU); }
@@ -471,12 +533,13 @@ void loop() {
                 memset(&saved, 0, sizeof saved);
                 saved.serial = n;                                      // still the newest
                 dirty = true;
+                S.room = 0;                                            // the map starts over in Grid City
                 endStep = 3;
             } else endStep = 2;
             endingPage();
         } else if (endStep == 0) { endStep = 1; endingPage(); }
         else if (endStep == 2) endingPage();
-        else toTitle();                                                // after the last page
+        else fading = -1;                                              // after the last page: fade out
         break;
     }
     case CLEAR:
@@ -495,6 +558,13 @@ void loop() {
         else if (hit & START_BUTTON) toMap();
         break;
     }
+    if (fading < 0) {                                     // the ending fades out, then the title in
+        uint8_t l = pal::fade();
+        if (l) pal::setFade(l - 1); else { toTitle(); fading = 1; }
+    } else if (fading > 0) {
+        uint8_t l = pal::fade();
+        if (l < 16) pal::setFade(l + 1); else fading = 0;
+    }
     alertColours(S.screen == TITLE || S.screen == SELECT ? HIDDEN : S.level);
     pal::tick();
     audio::update();
@@ -508,6 +578,7 @@ void loop() {
         renderTitle(f);
         text35(2, 112, saveFailed ? "SAVE FAIL" : cardSaves() ? "CARD SAVE" : cardFound() ? "NO SAV FILE" : "NO CARD",
                saveFailed ? C_ALERT : cardSaves() ? C_PLAYER : C_GRAY);
+        if (devMode) text35(94, 112, "DEV MODE", C_YELLOW);
         break;
     }
     case SELECT: renderSelect(mapSel, saved.best, f, district, harbourOpen()); break;

@@ -1,0 +1,77 @@
+# v0.57: the Konami code's dev mode, the erase ending's fade to the title,
+# and the Archivist on up to three of the card's games. Run with --card.
+wait 20
+say Y
+tap UP
+tap UP
+tap DOWN
+tap DOWN
+tap LEFT
+tap RIGHT
+tap LEFT
+tap RIGHT
+tap B
+tap A
+wait 6
+snap title_dev
+say G
+# Dev mode: every item from the first room (camo is item 5).
+say R 0
+wait 4
+say E 5
+say G
+tap SELECT
+wait 2
+hold SELECT
+wait 6
+snap dev_items
+release
+# The Archivist reads the card (three games).
+say C 24
+say X 10
+say V 23
+wait 70
+tap A
+wait 70
+tap A
+wait 70
+tap A
+wait 70
+snap read_game1
+tap A
+wait 70
+snap read_game2
+tap A
+wait 70
+snap read_game3
+tap A
+wait 70
+snap read_last
+tap A
+wait 4
+say G
+# The ending: erase, then the fade back to the title.
+say Z
+wait 6
+tap A
+wait 70
+tap A
+wait 80
+tap RIGHT
+wait 2
+tap A
+wait 80
+snap end_free
+tap A
+wait 8
+snap fading
+wait 40
+snap title_after
+say G
+tap A
+wait 10
+snap map_after
+say G
+tap A
+wait 10
+say G

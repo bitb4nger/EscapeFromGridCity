@@ -14,7 +14,7 @@ reach the exit pad, and don't get seen.
 
 ![screenshots](docs/media/screenshots.png)
 
-Version 0.56 has twelve rooms (VR-01 to VR-12) on a city map, five items,
+Version 0.57 has twelve rooms (VR-01 to VR-12) on a city map, five items,
 security cameras, and bodies you can drag out of sight. The camera is
 zoomed to 2x and follows you; walls between you and the camera turn into
 dotted wireframes; an alert pulls the camera back to show the whole room.
@@ -117,7 +117,11 @@ is the game.
 The last room of Null Harbor, NH-11, holds **the Archivist**. Before the
 fight he reads you: the save's counts (how often you've been caught, how
 many guards you've put down, the crystals you left behind) and **the other
-games on your SD card**, by title. In the room he sweeps his gaze from
+games on your SD card**, by title: up to three of them, a line each. He
+knows bateske's casino games (cards, chance, chess and checkers, words,
+tiles), Vector Zone, Skylark, Gunn Co., Circuit Panic, Time Brawl, Ember
+Hollow, and anything with THEFT or BALL in its title; a card of games he
+doesn't know gets a shrug for the first one. In the room he sweeps his gaze from
 between the pillars; if it touches you, he has read you. He sees every dart
 coming and blinks to another pillar, unless chaff is jamming him: three
 darts under chaff bring him down. The room hands out 9 darts and 4 chaff.
@@ -126,7 +130,15 @@ chaff, or three darts.
 
 **The ending asks a real question.** With every crystal from both
 districts (7 + 3), you're offered a choice, and one answer **really erases
-your save**. It says so on screen before you choose.
+your save**. It says so on screen before you choose. After the last page
+the screen fades out to the title, and the map starts over in Grid City.
+
+## Dev mode
+
+On the title screen, press **up up down down left right left right B A**.
+DEV MODE shows in the corner and a chime plays. Until you switch the
+CHGame off, every room starts with every item (camo too) and at least 6
+darts, 4 decoys and 4 chaff. The same code turns it off again.
 
 ## Saving
 
@@ -238,12 +250,18 @@ and chaff blinds them for a few seconds. Nothing can knock them out.
 
 ## Making a room
 
-Rooms are text in `Rooms.h`. Each one is 8 strings of 8 characters:
+Rooms are text in `Rooms.h`. Each one's floor is 8 strings of 8 characters,
+in the `Floors` array, in room order (the room's `floor` number points at
+it); the title screen's skyline is the last one:
 
 ```
 '.' floor     '1'-'7' wall/crate that many levels high (8 px each)
-'P' start     'K' keycard     'E' exit pad
+'P' start     'K' keycard     'E' exit pad     'C' data crystal
 ```
+
+The compiler packs each floor into 32 bytes, 4 bits a tile (`pack()`, a
+`constexpr` function), so the text costs no flash. `Floors` is a template
+so the three files that include `Rooms.h` share one copy.
 
 Row 0 and column 0 are the back of the room, so tall walls go there. Walls
 near the front hide the floor behind them (the x-ray helps, but keep them low).
@@ -282,8 +300,11 @@ so put it next to a back wall.
 
 ## Size
 
-Nearly full: the program is 50,344 B, and saving to the console's memory
-needs it at 50,432 B or less. Static RAM is 13.8 KB of 18.4 KB.
+Nearly full: the program is 50,200 B (rev1 50,220 B), and saving to the
+console's memory needs it at 50,432 B or less. Static RAM is 14 KB of
+18.4 KB. v0.57 made room by packing the floors (728 B) and leaving the
+blank rows off the top of the sprites (268 B; they're drawn up from their
+bottom row, so nothing moves).
 
 ## Building and uploading
 
